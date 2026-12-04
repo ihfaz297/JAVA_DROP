@@ -1,31 +1,69 @@
-"""Clone of sir's case_tester.  Usage (inside a mock folder):  python ../case_tester.py Q1
+"""Clone of sir's case_tester.  Usage (inside mock1/ or mock2/):  python ../case_tester.py Q1
 Compiles Q1.java + whatever it uses (like `javac Q1.java`), runs 10 cases, diffs output exactly."""
-import sys, os, subprocess, tempfile, glob, shutil
-q = sys.argv[1].replace(".java", "")
+import sys, os, re, subprocess, tempfile, glob, shutil
+
+if len(sys.argv) < 2:
+    sys.exit("usage: python ../case_tester.py Q1     (run it from inside mock1/ or mock2/)")
+q = os.path.basename(sys.argv[1]).replace(".java", "").upper()        # Q1, q1, Q1.java all work
 here = os.getcwd()
-srcs = glob.glob(os.path.join(here, "*.java"))
+if not os.path.isfile(os.path.join(here, q + ".java")) or not os.path.isdir(os.path.join(here, "tests", q)):
+    sys.exit(f"No {q}.java / tests/{q} here ({here}).\n-> cd into final-prep/mock1 (or mock2) first, then: python ../case_tester.py {q}")
+if not shutil.which("javac"):
+    sys.exit("javac not found on PATH. Open a new terminal, or reinstall the JDK.")
+
+PROVIDED = {"Q1.java", "Q2.java", "Q3.java", "P.java", "E.java", "I.java"}
+for f in sorted(glob.glob(os.path.join(here, "*.java"))):   # exam rule: no prints in YOUR files
+    name = os.path.basename(f)
+    if name in PROVIDED: continue
+    code = open(f, encoding="utf-8", errors="ignore").read()
+    code = re.sub(r"/\*.*?\*/", "", code, flags=re.S)   # block comments (may span lines)
+    code = re.sub(r"//[^\n]*", "", code)                  # line comments (to end of LINE only)
+    if re.search(r"System\s*\.\s*(out|err)|IO\s*\.\s*print", code):
+        print(f"!! {name} has a print statement -> ZERO in the real exam. Remove it before submitting.")
+    if re.search(r"^\s*package\s", code, flags=re.M):
+        print(f"!! {name} has a `package` line. The exam files are in the default package, so delete it.")
+
 out = tempfile.mkdtemp()
-r = subprocess.run(["javac", "-d", out, "-sourcepath", here, os.path.join(here, q + ".java")],
-                   capture_output=True, text=True)  # like `javac Q1.java`: only what Q1 needs
-if r.returncode:
-    print("COMPILE ERROR\n" + r.stderr); sys.exit(1)
-for f in srcs:  # exam rule check
-    if os.path.basename(f)[0] in "ABCDF" and "System.out" in open(f, encoding="utf-8", errors="ignore").read():
-        print(f"!! {os.path.basename(f)} contains System.out -> ZERO in the real exam")
-passed = 0
-cases = sorted(glob.glob(os.path.join(here, "tests", q, "*.in")))
-for c in cases:
-    exp = open(c[:-3] + ".out").read()
-    try:
-        got = subprocess.run(["java", "-cp", out, q], input=open(c).read(),
-                             capture_output=True, text=True, timeout=5)
-        got = got.stdout + (("\n[stderr] " + got.stderr) if got.stderr else "")
-    except subprocess.TimeoutExpired:
-        got = "TIMEOUT"
-    name = os.path.basename(c)
-    if got.replace("\r", "") == exp.replace("\r", ""):
-        passed += 1; print(f"Test {name}: Passed")
-    else:
-        print(f"Test {name}: FAILED\n  input   : {open(c).read().strip()}\n--- expected ---\n{exp}--- got ---\n{got}")
-print(f"\n{passed}/{len(cases)} passed")
-shutil.rmtree(out, ignore_errors=True)
+try:
+    # -cp <empty dir>: ignore stale .class files lying around; compile only from source
+    r = subprocess.run(["javac", "-encoding", "UTF-8", "-d", out, "-cp", out, "-sourcepath", here,
+                        os.path.join(here, q + ".java")], capture_output=True, text=True, errors="replace")
+    if r.returncode:
+        print("COMPILE ERROR  (0 marks until this is fixed: comment out the broken part)\n" + r.stderr)
+        sys.exit(1)
+    passed, streak, cases = 0, 0, sorted(glob.glob(os.path.join(here, "tests", q, "*.in")))
+    for c in cases:
+        inp, exp = open(c).read(), open(c[:-3] + ".out").read()
+        # files, not pipes: on Windows a pipe-based timeout never fires and the java process spins forever
+        with tempfile.TemporaryFile() as fi, tempfile.TemporaryFile() as fo, tempfile.TemporaryFile() as fe:
+            fi.write(inp.encode()); fi.seek(0)
+            p = subprocess.Popen(["java", "-cp", out, q], stdin=fi, stdout=fo, stderr=fe)
+            try:
+                p.wait(timeout=4); timed_out = False
+            except subprocess.TimeoutExpired:
+                # `java` on PATH is often Oracle's javapath launcher stub, which starts the real JVM as a
+                # CHILD. p.kill() kills only the stub, so kill the whole tree.
+                if os.name == "nt":
+                    subprocess.run(["taskkill", "/F", "/T", "/PID", str(p.pid)], capture_output=True)
+                else:
+                    p.kill()
+                p.wait(); timed_out = True
+            fo.seek(0); fe.seek(0)
+            stdout = fo.read().decode("utf-8", "replace"); stderr = fe.read().decode("utf-8", "replace").strip()
+        got = stdout + (("[crashed] " + stderr.splitlines()[0] + "\n") if stderr else "")
+        if timed_out: got += "TIMEOUT: killed after 4s (infinite loop on this input?)\n"
+        streak = streak + 1 if timed_out else 0
+        name = os.path.basename(c)
+        if got.replace("\r", "") == exp.replace("\r", ""):
+            passed += 1; print(f"Test {name}: Passed")
+        else:
+            print(f"Test {name}: FAILED   input: {inp.strip()}")
+            e, g = exp.replace("\r", "").splitlines(), got.replace("\r", "").splitlines()
+            for k in range(max(len(e), len(g))):
+                el, gl = (e[k] if k < len(e) else "<nothing>"), (g[k] if k < len(g) else "<nothing>")
+                print(f"   {'  ' if el == gl else '>>'} line {k+1}: expected [{el}]   got [{gl}]")
+            if streak >= 2:
+                print("\nStopped early: 2 timeouts in a row means an infinite loop. Fix it, then rerun."); break
+    print(f"\n{passed}/{len(cases)} passed")
+finally:
+    shutil.rmtree(out, ignore_errors=True)
