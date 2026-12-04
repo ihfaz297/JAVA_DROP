@@ -1,0 +1,3816 @@
+\documentclass[a4paper,11pt]{article}
+\usepackage[margin=1.3cm,top=1.7cm,bottom=1.7cm]{geometry}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{fancyhdr}
+
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0.4pt}
+\fancyhead[L]{\small\bfseries\leftmark}
+\fancyhead[R]{\small CSE 0613 2134 -- Supplementary Assignment}
+\fancyfoot[C]{\small\thepage}
+
+\lstset{
+  language=Java,
+  basicstyle=\fontsize{10.5}{12.6}\selectfont\ttfamily,
+  columns=fixed,
+  keepspaces=true,
+  showstringspaces=false,
+  breaklines=true,
+  breakatwhitespace=true,
+  postbreak=\mbox{\hspace{2em}},
+  extendedchars=true,
+  literate={°}{{\textdegree}}1,
+  aboveskip=4pt,
+  belowskip=0pt,
+  keywordstyle=\color{blue!70!black}\bfseries,
+  commentstyle=\color{green!45!black},
+  stringstyle=\color{red!60!black}
+}
+
+\begin{document}
+
+\begin{titlepage}
+\centering
+\vspace*{6cm}
+{\LARGE\bfseries Supplementary Assignment:\\[4pt] OOP Hierarchical Design and System Implementation\par}
+\vspace{1cm}
+{\large Object Oriented Programming Language Lab\\ Course Code: CSE 0613 2134\par}
+\vspace{1.5cm}
+{\large Solutions to Problems 1--20\par}
+\end{titlepage}
+
+\clearpage
+\markboth{Problem 1: Bank Account Management System}{Problem 1: Bank Account Management System}
+\section*{Problem 1: Bank Account Management System}
+\begin{lstlisting}
+// Problem 1: Bank Account Management System
+
+// --- Core Implementation ---
+abstract class BankAccount {
+    private String accountNumber;
+    private String holderName;
+    private double balance;
+    public static int totalAccounts = 0;
+
+    public BankAccount(String accountNumber, String holderName,
+            double balance) {
+        this.accountNumber = accountNumber;
+        this.holderName = holderName;
+        this.balance = balance;
+        totalAccounts++;
+    }
+
+    public String getAccountNumber() { return accountNumber; }
+    public String getHolderName() { return holderName; }
+    public double getBalance() { return balance; }
+
+    public void deposit(double amount) {
+        if (amount > 0) balance += amount;
+    }
+
+    protected void deductBalance(double amount) { balance -= amount; }
+    protected void addBalance(double amount) { balance += amount; }
+    public abstract void displayInfo();
+}
+
+abstract class DepositAccount extends BankAccount {
+    private double depositLimit;
+
+    public DepositAccount(String accountNumber, String holderName,
+            double balance, double depositLimit) {
+        super(accountNumber, holderName, balance);
+        this.depositLimit = depositLimit;
+    }
+
+    public void setDepositLimit(double limit) { depositLimit = limit; }
+    public double getDepositLimit() { return depositLimit; }
+}
+
+class SavingsAccount extends DepositAccount {
+    private double monthlyInterestRate;
+    private double lastInterestApplied;
+
+    public SavingsAccount(String accountNumber, String holderName,
+            double balance, double monthlyInterestRate) {
+        super(accountNumber, holderName, balance, 100000.0);
+        this.monthlyInterestRate = monthlyInterestRate;
+    }
+
+    public void applyInterest() {
+        lastInterestApplied = new InterestPolicy()
+                .compute(getBalance(), monthlyInterestRate);
+        addBalance(lastInterestApplied);
+    }
+
+    public void displayInfo() {
+        System.out.println("=== Savings Account ===");
+        System.out.println("Account No : " + getAccountNumber());
+        System.out.println("Holder     : " + getHolderName());
+        System.out.println("Balance    : " + getBalance());
+        System.out.println("Monthly Interest Applied: "
+                + lastInterestApplied + " (via InterestPolicy)");
+    }
+
+    static class InterestPolicy {
+        public double compute(double balance, double rate) {
+            return balance * rate;
+        }
+    }
+}
+
+class CurrentAccount extends DepositAccount {
+    private double overdraftLimit;
+    private boolean lastWithdrawalApproved;
+
+    public CurrentAccount(String accountNumber, String holderName,
+            double balance, double overdraftLimit) {
+        super(accountNumber, holderName, balance, 100000.0);
+        this.overdraftLimit = overdraftLimit;
+    }
+
+    public void withdraw(double amount) {
+        lastWithdrawalApproved = new OverdraftPolicy()
+                .isAllowed(getBalance(), amount, overdraftLimit);
+        if (lastWithdrawalApproved) deductBalance(amount);
+    }
+
+    public void displayInfo() {
+        System.out.println("\n=== Current Account ===");
+        System.out.println("Account No : " + getAccountNumber());
+        System.out.println("Holder     : " + getHolderName());
+        System.out.println("Balance    : " + getBalance());
+        System.out.println("Overdraft  : " + overdraftLimit);
+        System.out.println(lastWithdrawalApproved
+                ? "Withdrawal APPROVED (OverdraftPolicy)"
+                : "Withdrawal DENIED - exceeds overdraft limit"
+                + " (OverdraftPolicy)");
+    }
+
+    static class OverdraftPolicy {
+        public boolean isAllowed(double balance, double amount,
+                double limit) {
+            return balance - amount >= -limit;
+        }
+    }
+}
+
+class InterestCalculator {
+    public double calculate(double principal, double rate) {
+        return calculate(principal, rate, 1);
+    }
+
+    public double calculate(double principal, double rate, int years) {
+        return principal * rate * years / 100;
+    }
+}
+
+// --- Driver Class ---
+public class BankSystem {
+    public static void main(String[] args) {
+        SavingsAccount sa = new SavingsAccount(
+                "SA001", "Alice", 50000.0, 0.005
+        );
+        CurrentAccount ca = new CurrentAccount(
+                "CA001", "Bob", 3000.0, 1000.0
+        );
+        sa.deposit(2000.0);
+        sa.applyInterest();
+        sa.displayInfo();
+        ca.withdraw(3500.0);
+        ca.withdraw(5000.0);
+        ca.displayInfo();
+        InterestCalculator ic = new InterestCalculator();
+        System.out.println();
+        System.out.println("Interest (1 yr) : " + ic.calculate(50000, 6));
+        System.out.println("Interest (3 yr) : " + ic.calculate(50000, 6, 3));
+        System.out.println("Total Accounts Created : " + BankAccount.totalAccounts);
+    }
+}
+\end{lstlisting}
+
+\clearpage
+\markboth{Problem 2: Library Book Management System}{Problem 2: Library Book Management System}
+\section*{Problem 2: Library Book Management System}
+\begin{lstlisting}
+// Problem 2: Library Book Management System
+
+// --- Core Implementation ---
+interface Displayable {
+    void displayDetails();
+}
+
+abstract class LibraryItem implements Displayable {
+    private String itemID;
+    private String title;
+    private String author;
+    public static int totalBooks = 0;
+
+    public LibraryItem(String itemID, String title, String author) {
+        this.itemID = itemID;
+        this.title = title;
+        this.author = author;
+        totalBooks++;
+    }
+
+    public String getItemID() { return itemID; }
+    public String getTitle() { return title; }
+    public String getAuthor() { return author; }
+    public abstract void displayDetails();
+}
+
+abstract class CatalogItem extends LibraryItem {
+    private String catalogNumber;
+    private boolean isAvailable;
+
+    public CatalogItem(String itemID, String title, String author,
+            String catalogNumber, boolean isAvailable) {
+        super(itemID, title, author);
+        this.catalogNumber = catalogNumber;
+        this.isAvailable = isAvailable;
+    }
+
+    public void setAvailable(boolean flag) { isAvailable = flag; }
+    public boolean isAvailable() { return isAvailable; }
+    public String getCatalogNumber() { return catalogNumber; }
+}
+
+class PhysicalBook extends CatalogItem {
+    private String shelfNumber;
+    private int loanPeriodDays;
+
+    public PhysicalBook(String itemID, String title, String author,
+            String catalogNumber, boolean isAvailable,
+            String shelfNumber, int loanPeriodDays) {
+        super(itemID, title, author, catalogNumber, isAvailable);
+        this.shelfNumber = shelfNumber;
+        this.loanPeriodDays = loanPeriodDays;
+    }
+
+    public void displayDetails() {
+        System.out.println("=== Physical Book ===");
+        System.out.println("ID: " + getItemID() + " | Title: "
+                + getTitle() + " | Author: " + getAuthor());
+        System.out.println("Shelf: " + shelfNumber + " | Loan Period: "
+                + loanPeriodDays + " days | Available: "
+                + isAvailable());
+    }
+
+    public double computeFine(int days) {
+        return new LoanPolicy().calculate(days, 10.0);
+    }
+
+    static class LoanPolicy {
+        public double calculate(int days, double rate) {
+            return days * rate;
+        }
+    }
+}
+
+class EBook extends CatalogItem {
+    private double fileSizeMB;
+    private String downloadURL;
+
+    public EBook(String itemID, String title, String author,
+            String catalogNumber, boolean isAvailable,
+            double fileSizeMB, String downloadURL) {
+        super(itemID, title, author, catalogNumber, isAvailable);
+        this.fileSizeMB = fileSizeMB;
+        this.downloadURL = downloadURL;
+    }
+
+    public void displayDetails() {
+        System.out.println("\n=== EBook ===");
+        System.out.println("ID: " + getItemID() + " | Title: "
+                + getTitle() + " | Author: " + getAuthor());
+        System.out.println("Size: " + fileSizeMB + " MB | URL: "
+                + downloadURL + " | Available: " + isAvailable());
+    }
+
+    public boolean canDownload(String tier) {
+        return new AccessPolicy().permitted(tier);
+    }
+
+    static class AccessPolicy {
+        public boolean permitted(String tier) {
+            return tier.equals("PREMIUM");
+        }
+    }
+}
+
+class LibrarySearch {
+    private LibraryItem[] catalog;
+
+    public LibrarySearch(LibraryItem[] catalog) {
+        this.catalog = catalog;
+    }
+
+    public void search(String title) {
+        System.out.print("\nSearch by title \"" + title + "\" -> ");
+        for (LibraryItem item : catalog) {
+            if (item.getTitle().equals(title)) {
+                System.out.println("Found: " + item.getItemID()
+                        + " - " + item.getTitle());
+                return;
+            }
+        }
+        System.out.println("Not Found");
+    }
+
+    public void search(String itemID, boolean byID) {
+        System.out.print("Search by ID \"" + itemID + "\" -> ");
+        for (LibraryItem item : catalog) {
+            if (byID && item.getItemID().equals(itemID)) {
+                System.out.println("Found: " + item.getItemID()
+                        + " - " + item.getTitle());
+                return;
+            }
+        }
+        System.out.println("Not Found");
+    }
+}
+
+// --- Driver Class ---
+public class LibrarySystem {
+    public static void main(String[] args) {
+        PhysicalBook pb = new PhysicalBook(
+                "BK001", "Data Structures", "Lipschutz",
+                "DWY-005", true, "B-05", 14
+        );
+        EBook eb = new EBook(
+                "EB001", "Clean Code", "Martin",
+                "SE-102", true, 4.5, "lib.com/cc"
+        );
+        pb.displayDetails();
+        System.out.println("Fine: " + pb.computeFine(5));
+        eb.displayDetails();
+        System.out.println("PREMIUM: " + eb.canDownload("PREMIUM"));
+        System.out.println("BASIC  : " + eb.canDownload("BASIC"));
+        LibraryItem[] catalog = {pb, eb};
+        LibrarySearch ls = new LibrarySearch(catalog);
+        ls.search("Clean Code");
+        ls.search("BK001", true);
+        System.out.println("Total Books: " + LibraryItem.totalBooks);
+    }
+}
+\end{lstlisting}
+
+\clearpage
+\markboth{Problem 3: Employee Payroll Processing System}{Problem 3: Employee Payroll Processing System}
+\section*{Problem 3: Employee Payroll Processing System}
+\begin{lstlisting}
+// Problem 3: Employee Payroll Processing System
+
+// --- Core Implementation ---
+interface Taxable {
+    double calculateTax();
+}
+
+abstract class Employee {
+    private String employeeId;
+    private String name;
+    private String department;
+    private int joiningYear;
+    public static int totalEmployees = 0;
+
+    public Employee(String employeeId, String name, String department,
+            int joiningYear) {
+        this.employeeId = employeeId;
+        this.name = name;
+        this.department = department;
+        this.joiningYear = joiningYear;
+        totalEmployees++;
+    }
+
+    public Employee(String employeeId, String name) {
+        this(employeeId, name, "Unassigned", 0);
+    }
+
+    public String getEmployeeId() { return employeeId; }
+    public String getName() { return name; }
+    public String getDepartment() { return department; }
+    public int getJoiningYear() { return joiningYear; }
+    public abstract double calculateSalary();
+    public abstract void displayDetails();
+
+    static class TaxBracket {
+        public String bracketName;
+        public double minSalary;
+        public double taxPercent;
+
+        public TaxBracket(String bracketName, double minSalary,
+                double taxPercent) {
+            this.bracketName = bracketName;
+            this.minSalary = minSalary;
+            this.taxPercent = taxPercent;
+        }
+
+        public void describe() {
+            System.out.println("Tax Bracket: " + bracketName
+                    + " | Min Salary: " + minSalary
+                    + " | Tax: " + taxPercent + "%");
+        }
+    }
+}
+
+class FullTimeEmployee extends Employee implements Taxable {
+    private double monthlySalary;
+    private double bonusRate;
+
+    public FullTimeEmployee(String employeeId, String name,
+            String department, int joiningYear, double monthlySalary,
+            double bonusRate) {
+        super(employeeId, name, department, joiningYear);
+        this.monthlySalary = monthlySalary;
+        this.bonusRate = bonusRate;
+    }
+
+    public double getMonthlySalary() { return monthlySalary; }
+    public double getBonusRate() { return bonusRate; }
+
+    public double calculateSalary() {
+        return monthlySalary + monthlySalary * bonusRate / 100;
+    }
+
+    public double calculateTax() { return calculateSalary() * 0.10; }
+
+    public void displayDetails() {
+        System.out.println("\n=== Full-Time Employee Details ===");
+        System.out.println("ID             : " + getEmployeeId());
+        System.out.println("Name           : " + getName());
+        System.out.println("Department     : " + getDepartment());
+        System.out.println("Joined         : " + getJoiningYear());
+        System.out.println("Monthly Salary : " + monthlySalary);
+        System.out.println("Bonus Rate     : " + bonusRate + "%");
+    }
+
+    class PaySlip {
+        public String month;
+        public String remarks;
+
+        public PaySlip(String month, String remarks) {
+            this.month = month;
+            this.remarks = remarks;
+        }
+
+        public void printPaySlip() {
+            double bonus = monthlySalary * bonusRate / 100;
+            double extra = calculateSalary() - monthlySalary - bonus;
+            System.out.println("\n--- Pay Slip ---");
+            System.out.println("Employee : " + getName());
+            System.out.println("Month    : " + month);
+            System.out.println("Salary   : " + monthlySalary
+                    + " + Bonus: " + bonus + " + Seniority: " + extra);
+            System.out.println("Net Pay  : " + calculateSalary());
+            System.out.println("Remarks  : " + remarks);
+        }
+    }
+}
+
+class SeniorEmployee extends FullTimeEmployee {
+    private double seniorityAllowance;
+    private int yearsOfExperience;
+
+    public SeniorEmployee(String employeeId, String name,
+            String department, int joiningYear, double monthlySalary,
+            double bonusRate, double seniorityAllowance,
+            int yearsOfExperience) {
+        super(employeeId, name, department, joiningYear, monthlySalary,
+                bonusRate);
+        this.seniorityAllowance = seniorityAllowance;
+        this.yearsOfExperience = yearsOfExperience;
+    }
+
+    public double calculateSalary() {
+        return super.calculateSalary() + seniorityAllowance;
+    }
+
+    public double calculateTax() { return calculateSalary() * 0.12; }
+
+    public void displayDetails() {
+        System.out.println("\n=== Senior Employee Details ===");
+        System.out.println("ID                  : " + getEmployeeId());
+        System.out.println("Name                : " + getName());
+        System.out.println("Department          : " + getDepartment());
+        System.out.println("Joined              : " + getJoiningYear());
+        System.out.println("Monthly Salary      : "
+                + getMonthlySalary());
+        System.out.println("Bonus Rate          : " + getBonusRate()
+                + "%");
+        System.out.println("Seniority Allowance : "
+                + seniorityAllowance);
+        System.out.println("Years of Experience : "
+                + yearsOfExperience);
+    }
+}
+
+class PartTimeEmployee extends Employee implements Taxable {
+    private double hourlyRate;
+    private double hoursWorked;
+
+    public PartTimeEmployee(String employeeId, String name,
+            String department, int joiningYear, double hourlyRate,
+            double hoursWorked) {
+        super(employeeId, name, department, joiningYear);
+        this.hourlyRate = hourlyRate;
+        this.hoursWorked = hoursWorked;
+    }
+
+    public double calculateSalary() { return hourlyRate * hoursWorked; }
+    public double calculateTax() { return calculateSalary() * 0.05; }
+
+    public void displayDetails() {
+        System.out.println("\n=== Part-Time Employee Details ===");
+        System.out.println("ID          : " + getEmployeeId());
+        System.out.println("Name        : " + getName());
+        System.out.println("Department  : " + getDepartment());
+        System.out.println("Hourly Rate : " + hourlyRate);
+        System.out.println("Hours Worked: " + hoursWorked);
+    }
+}
+
+// --- Driver Class ---
+public class PayrollSystem {
+    public static void main(String[] args) {
+        Employee.TaxBracket tb = new Employee.TaxBracket("High Income", 30000, 10.0);
+        tb.describe();
+        SeniorEmployee se = new SeniorEmployee(
+                "E001", "Shirin", "Engineering", 2018,
+                40000.0, 10.0, 8000.0, 7
+        );
+        PartTimeEmployee pte = new PartTimeEmployee(
+                "E002", "Bakar", "Sales", 2023,
+                200.0, 60.0
+        );
+        se.displayDetails();
+        System.out.println("Net Salary : " + se.calculateSalary());
+        System.out.println("Tax Amount : " + se.calculateTax());
+        FullTimeEmployee.PaySlip ps = se.new PaySlip("June 2025", "Excellent Performance");
+        ps.printPaySlip();
+        pte.displayDetails();
+        System.out.println("Net Salary : " + pte.calculateSalary());
+        System.out.println("Tax Amount : " + pte.calculateTax());
+        System.out.println("Total Employees: " + Employee.totalEmployees);
+    }
+}
+\end{lstlisting}
+
+\clearpage
+\markboth{Problem 4: E-Commerce Product Order System}{Problem 4: E-Commerce Product Order System}
+\section*{Problem 4: E-Commerce Product Order System}
+\begin{lstlisting}
+// Problem 4: E-Commerce Product Order System
+
+// --- Core Implementation ---
+interface Orderable {
+    void placeOrder();
+}
+
+abstract class Item {
+    private String itemID;
+    private String name;
+    private double price;
+    public static int totalProducts = 0;
+
+    public Item(String itemID, String name, double price) {
+        this.itemID = itemID;
+        this.name = name;
+        this.price = price;
+        totalProducts++;
+    }
+
+    public String getItemID() { return itemID; }
+    public String getName() { return name; }
+    public double getPrice() { return price; }
+    public abstract double computeFinalPrice();
+
+    public void displayDetails() {
+        System.out.println("ID: " + itemID + " | Name: " + name
+                + " | Base: " + price);
+    }
+}
+
+abstract class Product extends Item implements Orderable {
+    private String category;
+    private int stockQuantity;
+
+    public Product(String itemID, String name, double price,
+            String category, int stockQuantity) {
+        super(itemID, name, price);
+        this.category = category;
+        this.stockQuantity = stockQuantity;
+    }
+
+    public String getCategory() { return category; }
+    public int getStockQuantity() { return stockQuantity; }
+
+    public void reduceStock(int qty) {
+        if (qty > 0 && qty <= stockQuantity) stockQuantity -= qty;
+    }
+
+    public abstract void placeOrder();
+}
+
+class Electronics extends Product {
+    private String brand;
+    private int warrantyMonths;
+
+    public Electronics(String itemID, String name, double price,
+            String category, int stockQuantity, String brand,
+            int warrantyMonths) {
+        super(itemID, name, price, category, stockQuantity);
+        this.brand = brand;
+        this.warrantyMonths = warrantyMonths;
+    }
+
+    public double computeFinalPrice() {
+        return getPrice()
+                + new WarrantyPricing().surcharge(warrantyMonths);
+    }
+
+    public void placeOrder() {
+        if (getStockQuantity() <= 0) {
+            System.out.println("Out of stock!\n");
+            return;
+        }
+        int before = getStockQuantity();
+        reduceStock(1);
+        System.out.println("Order Placed! Stock: " + before + " -> "
+                + getStockQuantity() + "\n");
+    }
+
+    public void displayDetails() {
+        System.out.println("=== Electronics ===");
+        System.out.println("ID: " + getItemID() + " | Name: "
+                + getName() + " | Category: " + getCategory()
+                + " | Base: " + getPrice());
+        System.out.println("Brand: " + brand + " | Warranty: "
+                + warrantyMonths + " months");
+        System.out.println("WarrantyPricing surcharge: "
+                + new WarrantyPricing().surcharge(warrantyMonths));
+    }
+
+    static class WarrantyPricing {
+        public double surcharge(int warrantyMonths) {
+            return warrantyMonths * 50.0;
+        }
+    }
+}
+
+class Clothing extends Product {
+    private String size;
+    private String material;
+
+    public Clothing(String itemID, String name, double price,
+            String category, int stockQuantity, String size,
+            String material) {
+        super(itemID, name, price, category, stockQuantity);
+        this.size = size;
+        this.material = material;
+    }
+
+    public double computeFinalPrice() {
+        return new SeasonalDiscount().apply(getPrice(), 10);
+    }
+
+    public void placeOrder() {
+        if (getStockQuantity() <= 0) {
+            System.out.println("Out of stock!\n");
+            return;
+        }
+        int before = getStockQuantity();
+        reduceStock(1);
+        System.out.println("Order Placed! Stock: " + before + " -> "
+                + getStockQuantity() + "\n");
+    }
+
+    public void displayDetails() {
+        System.out.println("=== Clothing ===");
+        System.out.println("ID: " + getItemID() + " | Name: "
+                + getName() + " | Category: " + getCategory()
+                + " | Base: " + getPrice());
+        System.out.println("Size: " + size + " | Material: "
+                + material);
+        System.out.println("SeasonalDiscount (10%): "
+                + computeFinalPrice());
+    }
+
+    static class SeasonalDiscount {
+        public double apply(double price, double rate) {
+            return price - price * rate / 100;
+        }
+    }
+}
+
+class DiscountEngine {
+    public double applyDiscount(double price, double flatAmount) {
+        return price - flatAmount;
+    }
+
+    public double applyDiscount(double price, double percent,
+            boolean isPercent) {
+        if (isPercent) return price - price * percent / 100;
+        return applyDiscount(price, percent);
+    }
+}
+
+// --- Driver Class ---
+public class ShopNow {
+    public static void main(String[] args) {
+        Electronics elec = new Electronics(
+                "E001", "Laptop", 55000, "Electronics", 10, "Dell", 24
+        );
+        Clothing cloth = new Clothing(
+                "C001", "T-Shirt", 500, "Clothing", 50, "M", "Cotton"
+        );
+        elec.displayDetails();
+        System.out.println("Final Price: " + elec.computeFinalPrice());
+        elec.placeOrder();
+        cloth.displayDetails();
+        System.out.println("Final Price: " + cloth.computeFinalPrice());
+        cloth.placeOrder();
+        DiscountEngine de = new DiscountEngine();
+        System.out.println("Flat    : " + de.applyDiscount(55000, 2000));
+        System.out.println("Percent : " + de.applyDiscount(500, 10, true));
+        System.out.println("Total Products: " + Item.totalProducts);
+    }
+}
+\end{lstlisting}
+
+\clearpage
+\markboth{Problem 5: University Course Registration System}{Problem 5: University Course Registration System}
+\section*{Problem 5: University Course Registration System}
+\begin{lstlisting}
+// Problem 5: University Course Registration System
+
+// --- Core Implementation ---
+interface Schedulable {
+    void generateSchedule();
+}
+
+abstract class Course implements Schedulable {
+    private String courseCode;
+    private String courseTitle;
+    private int creditHours;
+    private String instructorName;
+    private int seatLimit;
+    private int enrolledCount;
+    public static int totalCourses = 0;
+
+    static class TimeSlot {
+        public String day;
+        public String startTime;
+        public String endTime;
+
+        TimeSlot(String day, String startTime, String endTime) {
+            this.day = day;
+            this.startTime = startTime;
+            this.endTime = endTime;
+        }
+
+        public void display() {
+            System.out.println("Time Slot: " + day + " | " + startTime
+                    + " - " + endTime);
+        }
+    }
+
+    Course(String courseCode, String courseTitle, int creditHours,
+            String instructorName, int seatLimit) {
+        this.courseCode = courseCode;
+        this.courseTitle = courseTitle;
+        this.creditHours = creditHours;
+        this.instructorName = instructorName;
+        this.seatLimit = seatLimit;
+        totalCourses++;
+    }
+
+    public String getCourseCode() { return courseCode; }
+    public String getCourseTitle() { return courseTitle; }
+    public int getAvailableSeats() { return seatLimit - enrolledCount; }
+
+    public void registerStudent() {
+        if (enrolledCount < seatLimit) {
+            enrolledCount++;
+            System.out.println("Student registered. (" + enrolledCount
+                    + "/" + seatLimit + ")");
+        } else {
+            System.out.println("No seats available.");
+        }
+    }
+
+    protected void printBasics() {
+        System.out.println("Course Code : " + courseCode);
+        System.out.println("Title       : " + courseTitle);
+        System.out.println("Credit Hours: " + creditHours);
+        System.out.println("Instructor  : " + instructorName);
+    }
+
+    public abstract int contactHours();
+    public abstract void displayDetails();
+}
+
+class TheoryCourse extends Course {
+    private int lectureHrsPerWeek;
+
+    class Enrollment {
+        public String studentId;
+        public String enrollmentDate;
+
+        Enrollment(String studentId, String enrollmentDate) {
+            this.studentId = studentId;
+            this.enrollmentDate = enrollmentDate;
+        }
+
+        public void printConfirmation() {
+            System.out.println("\n--- Enrollment Confirmation ---");
+            System.out.println("Student : " + studentId);
+            System.out.println("Course  : " + getCourseCode() + " - "
+                    + getCourseTitle());
+            System.out.println("Date    : " + enrollmentDate);
+        }
+    }
+
+    TheoryCourse(String courseCode, String courseTitle, int creditHours,
+            String instructorName, int seatLimit,
+            int lectureHrsPerWeek) {
+        super(courseCode, courseTitle, creditHours, instructorName,
+                seatLimit);
+        this.lectureHrsPerWeek = lectureHrsPerWeek;
+    }
+
+    public int contactHours() { return lectureHrsPerWeek; }
+
+    public void generateSchedule() {
+        System.out.println("Schedule: " + getCourseCode()
+                + " | Mon-Wed | " + lectureHrsPerWeek
+                + " hrs/day | Lecture Hall");
+    }
+
+    public void displayDetails() {
+        System.out.println("\n=== Theory Course Details ===");
+        printBasics();
+        System.out.println("Lecture/week: " + lectureHrsPerWeek
+                + " hours");
+    }
+}
+
+class AdvancedTheoryCourse extends TheoryCourse {
+    private String prerequisiteCourse;
+    private boolean hasResearchComponent;
+
+    AdvancedTheoryCourse(String courseCode, String courseTitle,
+            int creditHours, String instructorName, int seatLimit,
+            int lectureHrsPerWeek, String prerequisiteCourse,
+            boolean hasResearchComponent) {
+        super(courseCode, courseTitle, creditHours, instructorName,
+                seatLimit, lectureHrsPerWeek);
+        this.prerequisiteCourse = prerequisiteCourse;
+        this.hasResearchComponent = hasResearchComponent;
+    }
+
+    public int contactHours() {
+        return super.contactHours() + (hasResearchComponent ? 2 : 0);
+    }
+
+    public void generateSchedule() {
+        System.out.println("Schedule: " + getCourseCode()
+                + " | Mon-Wed-Fri | " + super.contactHours() + "+"
+                + (contactHours() - super.contactHours())
+                + " hrs/day | Lecture Hall + Research Lab");
+    }
+
+    public void displayDetails() {
+        System.out.println("\n=== Advanced Theory Course Details ===");
+        printBasics();
+        System.out.println("Prerequisite: " + prerequisiteCourse);
+        System.out.println("Research    : "
+                + (hasResearchComponent ? "Yes" : "No"));
+        System.out.println("Lecture/week: " + super.contactHours()
+                + " hours");
+    }
+}
+
+class LabCourse extends Course {
+    private int labHrsPerWeek;
+    private String equipment;
+
+    LabCourse(String courseCode, String courseTitle, int creditHours,
+            String instructorName, int seatLimit, int labHrsPerWeek,
+            String equipment) {
+        super(courseCode, courseTitle, creditHours, instructorName,
+                seatLimit);
+        this.labHrsPerWeek = labHrsPerWeek;
+        this.equipment = equipment;
+    }
+
+    public int contactHours() { return labHrsPerWeek; }
+
+    public void generateSchedule() {
+        System.out.println("Schedule: " + getCourseCode()
+                + " | Tue-Thu | " + labHrsPerWeek + " hrs/day | Lab ("
+                + equipment + ")");
+    }
+
+    public void displayDetails() {
+        System.out.println("\n=== Lab Course Details ===");
+        printBasics();
+        System.out.println("Lab hrs/week: " + labHrsPerWeek);
+        System.out.println("Equipment   : " + equipment);
+    }
+}
+
+// --- Driver Class ---
+public class UniversitySystem {
+    public static void main(String[] args) {
+        Course.TimeSlot ts = new Course.TimeSlot("Monday", "09:00", "12:00");
+        ts.display();
+        AdvancedTheoryCourse atc = new AdvancedTheoryCourse(
+                "CSE101", "Advanced OOP", 3, "Dr. Rahman",
+                30, 3, "CSE101", true
+        );
+        LabCourse lc = new LabCourse(
+                "CSE101L", "OOP Lab", 1, "Dr. Rahman",
+                20, 2, "PC, JDK, IDE"
+        );
+        atc.displayDetails();
+        atc.registerStudent();
+        atc.registerStudent();
+        atc.generateSchedule();
+        System.out.println("Contact hrs/week : " + atc.contactHours());
+        System.out.println("Available Seats : " + atc.getAvailableSeats());
+        TheoryCourse.Enrollment enr = atc.new Enrollment("STU-001", "2025-06-01");
+        enr.printConfirmation();
+        lc.displayDetails();
+        lc.generateSchedule();
+        System.out.println("Total Courses: " + Course.totalCourses);
+    }
+}
+\end{lstlisting}
+
+\clearpage
+\markboth{Problem 6: Transport Vehicle Fare Calculation System}{Problem 6: Transport Vehicle Fare Calculation System}
+\section*{Problem 6: Transport Vehicle Fare Calculation System}
+\begin{lstlisting}
+// Problem 6: Transport Vehicle Fare Calculation System
+
+// --- Core Implementation ---
+abstract class Vehicle {
+    private String vehicleId;
+    private String routeName;
+    private double baseFare;
+    public static int totalVehicles = 0;
+
+    static class Route {
+        public String origin;
+        public String destination;
+
+        Route(String origin, String destination) {
+            this.origin = origin;
+            this.destination = destination;
+        }
+
+        public void display() {
+            System.out.println("Route: " + origin + " -> "
+                    + destination);
+        }
+    }
+
+    Vehicle(String vehicleId, String routeName, double baseFare) {
+        this.vehicleId = vehicleId;
+        this.routeName = routeName;
+        this.baseFare = baseFare;
+        totalVehicles++;
+    }
+
+    public String getVehicleId() { return vehicleId; }
+    public String getRouteName() { return routeName; }
+    public double getBaseFare() { return baseFare; }
+    public abstract double calculateFare(double km);
+    public abstract void displayInfo();
+}
+
+class Bus extends Vehicle {
+    private int seatCapacity;
+    private double chargePerKm;
+
+    class FareSummary {
+        public double totalFare;
+        public int passengerCount;
+
+        FareSummary(double totalFare, int passengerCount) {
+            this.totalFare = totalFare;
+            this.passengerCount = passengerCount;
+        }
+
+        public void printSummary() {
+            System.out.println("\n--- Fare Summary ---");
+            System.out.println("Total Fare     : " + totalFare);
+            System.out.println("Passenger Count: " + passengerCount);
+        }
+    }
+
+    Bus(String vehicleId, String routeName, double baseFare,
+            int seatCapacity, double chargePerKm) {
+        super(vehicleId, routeName, baseFare);
+        this.seatCapacity = seatCapacity;
+        this.chargePerKm = chargePerKm;
+    }
+
+    public double calculateFare(double km) {
+        return getBaseFare() + chargePerKm * km;
+    }
+
+    public double calculateFare(double km, int pax) {
+        return calculateFare(km) * (pax >= 10 ? 0.95 : 1.0);
+    }
+
+    public void displayInfo() {
+        System.out.println("\n=== Bus Info ===");
+        System.out.println("Vehicle ID    : " + getVehicleId());
+        System.out.println("Route         : " + getRouteName());
+        System.out.println("Base Fare     : " + getBaseFare());
+        System.out.println("Seat Capacity : " + seatCapacity);
+        System.out.println("Charge/km     : " + chargePerKm);
+    }
+}
+
+class LuxuryBus extends Bus {
+    private double comfortSurcharge;
+    private boolean hasLounge;
+
+    LuxuryBus(String vehicleId, String routeName, double baseFare,
+            int seatCapacity, double chargePerKm,
+            double comfortSurcharge, boolean hasLounge) {
+        super(vehicleId, routeName, baseFare, seatCapacity,
+                chargePerKm);
+        this.comfortSurcharge = comfortSurcharge;
+        this.hasLounge = hasLounge;
+    }
+
+    public double calculateFare(double km) {
+        return super.calculateFare(km) + comfortSurcharge;
+    }
+
+    public double calculateFare(double km, int pax) {
+        return super.calculateFare(km, pax);
+    }
+
+    public void displayInfo() {
+        System.out.println("\n=== Luxury Bus Info ===");
+        System.out.println("Vehicle ID       : " + getVehicleId());
+        System.out.println("Comfort Surcharge: " + comfortSurcharge);
+        System.out.println("Lounge Access    : "
+                + (hasLounge ? "Yes" : "No"));
+    }
+}
+
+class Taxi extends Vehicle {
+    private double ratePerKm;
+    private double waitingChargePerMin;
+
+    Taxi(String vehicleId, String routeName, double baseFare,
+            double ratePerKm, double waitingChargePerMin) {
+        super(vehicleId, routeName, baseFare);
+        this.ratePerKm = ratePerKm;
+        this.waitingChargePerMin = waitingChargePerMin;
+    }
+
+    public double calculateFare(double km) {
+        return getBaseFare() + ratePerKm * km;
+    }
+
+    public double calculateFare(double km, int waitMin) {
+        return calculateFare(km) + waitingChargePerMin * waitMin;
+    }
+
+    public void displayInfo() {
+        System.out.println("\n=== Taxi Info ===");
+        System.out.println("Vehicle ID       : " + getVehicleId());
+        System.out.println("Rate/km          : " + ratePerKm);
+        System.out.println("Waiting/min      : " + waitingChargePerMin);
+    }
+}
+
+// --- Driver Class ---
+public class TransportSystem {
+    public static void main(String[] args) {
+        Vehicle.Route r1 = new Vehicle.Route("Sylhet", "Dhaka");
+        Bus b = new Bus("BUS01", "Sylhet-Dhaka", 50.0, 45, 5.0);
+        LuxuryBus lb = new LuxuryBus(
+                "LB01", "Sylhet-Dhaka", 80.0,
+                30, 6.0, 200.0, true
+        );
+        Taxi t = new Taxi("TAX01", "City Route", 30.0, 10.0, 2.0);
+        r1.display();
+        b.displayInfo();
+        System.out.println("Bus fare (20km)        : " + b.calculateFare(20));
+        System.out.println("Bus fare (20km,35 pax): " + b.calculateFare(20, 35));
+        Bus.FareSummary fs = b.new FareSummary(b.calculateFare(20, 35), 35);
+        fs.printSummary();
+        lb.displayInfo();
+        System.out.println("Luxury fare (20km)    : " + lb.calculateFare(20));
+        t.displayInfo();
+        System.out.println("Taxi fare (15km)      : " + t.calculateFare(15));
+        System.out.println("Taxi fare (15km,10min wait): " + t.calculateFare(15, 10));
+        System.out.println("Total Vehicles: " + Vehicle.totalVehicles);
+    }
+}
+\end{lstlisting}
+
+\clearpage
+\markboth{Problem 7: Hospital Patient Management System}{Problem 7: Hospital Patient Management System}
+\section*{Problem 7: Hospital Patient Management System}
+\begin{lstlisting}
+// Problem 7: Hospital Patient Management System
+
+// --- Core Implementation ---
+abstract class Patient {
+    private String patientID;
+    private String name;
+    private int age;
+    public static int totalPatients = 0;
+
+    Patient(String patientID, String name, int age) {
+        this.patientID = patientID;
+        this.name = name;
+        this.age = age;
+        totalPatients++;
+    }
+
+    public void displayInfo() {
+        System.out.println("ID: " + patientID + " | Name: " + name
+                + " | Age: " + age);
+    }
+
+    public abstract double computeBill();
+}
+
+abstract class RegisteredPatient extends Patient {
+    private String registrationDate;
+    private String assignedDoctor;
+
+    RegisteredPatient(String patientID, String name, int age,
+            String registrationDate, String assignedDoctor) {
+        super(patientID, name, age);
+        this.registrationDate = registrationDate;
+        this.assignedDoctor = assignedDoctor;
+    }
+
+    public String getAssignedDoctor() { return assignedDoctor; }
+    public String getRegistrationDate() { return registrationDate; }
+}
+
+class InPatient extends RegisteredPatient {
+    private int wardNumber;
+    private double dailyCharge;
+    private int daysAdmitted;
+
+    static class WardBillingPolicy {
+        public double compute(double dailyCharge, int days) {
+            return dailyCharge * days;
+        }
+    }
+
+    InPatient(String patientID, String name, int age,
+            String registrationDate, String assignedDoctor,
+            int wardNumber, double dailyCharge, int daysAdmitted) {
+        super(patientID, name, age, registrationDate, assignedDoctor);
+        this.wardNumber = wardNumber;
+        this.dailyCharge = dailyCharge;
+        this.daysAdmitted = daysAdmitted;
+    }
+
+    public double computeBill() {
+        WardBillingPolicy wbp = new WardBillingPolicy();
+        return wbp.compute(dailyCharge, daysAdmitted);
+    }
+
+    public void displayInfo() {
+        System.out.println("=== InPatient ===");
+        super.displayInfo();
+        System.out.println("Doctor: " + getAssignedDoctor()
+                + " | Registered: " + getRegistrationDate());
+        System.out.println("Ward: " + wardNumber + " | Daily: "
+                + dailyCharge + " | Days: " + daysAdmitted);
+        System.out.println("Ward Cost (WardBillingPolicy): "
+                + computeBill());
+    }
+}
+
+class OutPatient extends RegisteredPatient {
+    private double consultationFee;
+    private double prescriptionCost;
+
+    static class PrescriptionChargePolicy {
+        public double total(double prescriptionCost) {
+            return prescriptionCost + 20;
+        }
+    }
+
+    OutPatient(String patientID, String name, int age,
+            String registrationDate, String assignedDoctor,
+            double consultationFee, double prescriptionCost) {
+        super(patientID, name, age, registrationDate, assignedDoctor);
+        this.consultationFee = consultationFee;
+        this.prescriptionCost = prescriptionCost;
+    }
+
+    public double computeBill() {
+        PrescriptionChargePolicy pcp = new PrescriptionChargePolicy();
+        return consultationFee + pcp.total(prescriptionCost);
+    }
+
+    public void displayInfo() {
+        System.out.println("\n=== OutPatient ===");
+        super.displayInfo();
+        System.out.println("Doctor: " + getAssignedDoctor()
+                + " | Registered: " + getRegistrationDate());
+        System.out.println("Consultation: " + consultationFee);
+        PrescriptionChargePolicy pcp = new PrescriptionChargePolicy();
+        System.out.println("Prescription + Dispensing "
+                + "(PrescriptionChargePolicy): "
+                + pcp.total(prescriptionCost));
+    }
+}
+
+class MedicalTaxCalculator {
+    MedicalTaxCalculator() {
+        System.out.println();
+    }
+
+    public double computeTax(double income) {
+        return income * 0.15;
+    }
+
+    public double computeTax(double income, int deps) {
+        return computeTax(income - 500 * deps);
+    }
+}
+
+// --- Driver Class ---
+public class HospitalSystem {
+    public static void main(String[] args) {
+        InPatient ip = new InPatient(
+                "P001", "Rafi", 45, "01-06-2024", "Dr. Alam",
+                3, 1500.0, 7
+        );
+        OutPatient op = new OutPatient(
+                "P002", "Mim", 30, "02-06-2024", "Dr. Roy",
+                300.0, 450.0
+        );
+        ip.displayInfo();
+        System.out.println("Bill: " + ip.computeBill());
+        op.displayInfo();
+        System.out.println("Bill: " + op.computeBill());
+        MedicalTaxCalculator mtc = new MedicalTaxCalculator();
+        System.out.println("Tax (no dep) : " + mtc.computeTax(10500));
+        System.out.println("Tax (2 dep) : " + mtc.computeTax(10500, 2));
+        System.out.println("Total Patients: " + Patient.totalPatients);
+    }
+}
+\end{lstlisting}
+
+\clearpage
+\markboth{Problem 8: Restaurant Food Order Management System}{Problem 8: Restaurant Food Order Management System}
+\section*{Problem 8: Restaurant Food Order Management System}
+\begin{lstlisting}
+// Problem 8: Restaurant Food Order Management System
+
+// --- Core Implementation ---
+abstract class MenuItem {
+    private String itemCode;
+    private String itemName;
+    private double unitPrice;
+    public static int totalItems = 0;
+
+    static class Category {
+        public String categoryCode;
+        public String description;
+
+        Category(String categoryCode, String description) {
+            this.categoryCode = categoryCode;
+            this.description = description;
+        }
+
+        public void display() {
+            System.out.println("Category: " + categoryCode + " | "
+                    + description);
+        }
+    }
+
+    MenuItem(String itemCode, String itemName, double unitPrice) {
+        this.itemCode = itemCode;
+        this.itemName = itemName;
+        this.unitPrice = unitPrice;
+        totalItems++;
+    }
+
+    public String getItemCode() { return itemCode; }
+    public String getItemName() { return itemName; }
+    public double getUnitPrice() { return unitPrice; }
+
+    public double orderTotal(int quantity) {
+        return unitPrice * quantity;
+    }
+
+    public double orderTotal(int quantity, double disc) {
+        return unitPrice * quantity * (100 - disc) / 100;
+    }
+
+    public abstract void displayDetails();
+}
+
+class FoodItem extends MenuItem {
+    private String cuisineType;
+    private int prepTimeMins;
+
+    class OrderTicket {
+        public int tableNumber;
+        public int quantity;
+
+        OrderTicket(int tableNumber, int quantity) {
+            this.tableNumber = tableNumber;
+            this.quantity = quantity;
+        }
+
+        public void printTicket() {
+            System.out.println("\n--- Order Ticket ---");
+            System.out.println("Table : " + tableNumber);
+            System.out.println("Item  : " + getItemCode() + " - "
+                    + getItemName());
+            System.out.println("Price : " + getUnitPrice() + " x "
+                    + quantity + " = " + orderTotal(quantity));
+        }
+    }
+
+    FoodItem(String itemCode, String itemName, double unitPrice,
+            String cuisineType, int prepTimeMins) {
+        super(itemCode, itemName, unitPrice);
+        this.cuisineType = cuisineType;
+        this.prepTimeMins = prepTimeMins;
+    }
+
+    public void displayDetails() {
+        System.out.println("Item Code     : " + getItemCode());
+        System.out.println("Name          : " + getItemName());
+        System.out.println("Unit Price    : " + getUnitPrice());
+        System.out.println("Cuisine       : " + cuisineType);
+        System.out.println("Prep Time     : " + prepTimeMins + " mins");
+    }
+}
+
+class ChefSpecial extends FoodItem {
+    private String chefName;
+    private double signatureDiscount;
+
+    ChefSpecial(String itemCode, String itemName, double unitPrice,
+            String cuisineType, int prepTimeMins, String chefName,
+            double signatureDiscount) {
+        super(itemCode, itemName, unitPrice, cuisineType, prepTimeMins);
+        this.chefName = chefName;
+        this.signatureDiscount = signatureDiscount;
+    }
+
+    public void displayDetails() {
+        System.out.println("\n=== Chef Special Details ===");
+        super.displayDetails();
+        System.out.println("Chef          : " + chefName);
+        System.out.println("Signature Disc: " + signatureDiscount
+                + "%");
+    }
+
+    public double orderTotal(int quantity) {
+        return orderTotal(quantity, signatureDiscount);
+    }
+}
+
+class BeverageItem extends MenuItem {
+    private String temperature;
+    private int volumeMl;
+
+    BeverageItem(String itemCode, String itemName, double unitPrice,
+            String temperature, int volumeMl) {
+        super(itemCode, itemName, unitPrice);
+        this.temperature = temperature;
+        this.volumeMl = volumeMl;
+    }
+
+    public void displayDetails() {
+        System.out.println("\n=== Beverage Details ===");
+        System.out.println("Item Code : " + getItemCode());
+        System.out.println("Name      : " + getItemName());
+        System.out.println("Unit Price: " + getUnitPrice());
+        System.out.println("Temperature: " + temperature);
+        System.out.println("Volume    : " + volumeMl + " ml");
+    }
+}
+
+// --- Driver Class ---
+public class RestaurantSystem {
+    public static void main(String[] args) {
+        MenuItem.Category cat = new MenuItem.Category("MAIN", "Main Course");
+        cat.display();
+        ChefSpecial cs = new ChefSpecial(
+                "CS01", "Hilsa Curry", 400.0, "Bengali",
+                25, "Chef Rahim", 10.0
+        );
+        BeverageItem b = new BeverageItem(
+                "BV01", "Mango Lassi", 120.0, "Cold", 300
+        );
+        cs.displayDetails();
+        System.out.println("ChefSpecial total (3 qty)        : " + cs.orderTotal(3));
+        System.out.println("Regular total   (3 qty, 5% off): " + cs.orderTotal(3, 5.0));
+        FoodItem.OrderTicket ot = cs.new OrderTicket(7, 3);
+        ot.printTicket();
+        b.displayDetails();
+        System.out.println("Beverage total (5 qty)           : " + b.orderTotal(5));
+        System.out.println("Total Items: " + MenuItem.totalItems);
+    }
+}
+\end{lstlisting}
+
+\clearpage
+\markboth{Problem 9: School Student Grade Management System}{Problem 9: School Student Grade Management System}
+\section*{Problem 9: School Student Grade Management System}
+\begin{lstlisting}
+// Problem 9: School Student Grade Management System
+
+// --- Core Implementation ---
+interface Evaluable {
+    String computeGrade();
+}
+
+abstract class Person {
+    private String personID;
+    private String name;
+    private String email;
+    public static int totalStudents = 0;
+
+    public Person(String personID, String name, String email) {
+        this.personID = personID;
+        this.name = name;
+        this.email = email;
+        totalStudents++;
+    }
+
+    public String getPersonID() { return personID; }
+    public String getName() { return name; }
+    public String getEmail() { return email; }
+
+    public void displayInfo() {
+        System.out.println("ID: " + personID + " | Name: " + name
+                + " | Email: " + email);
+    }
+}
+
+abstract class Student extends Person implements Evaluable {
+    private String studentID;
+    private String program;
+    private double[] marks;
+
+    public Student(String personID, String name, String email,
+            String studentID, String program, double[] marks) {
+        super(personID, name, email);
+        this.studentID = studentID;
+        this.program = program;
+        this.marks = marks;
+    }
+
+    public String getStudentID() { return studentID; }
+    public String getProgram() { return program; }
+
+    public double getAverage() {
+        double sum = 0;
+        for (double m : marks) sum += m;
+        return sum / marks.length;
+    }
+
+    public abstract String computeGrade();
+
+    public void displayInfo() {
+        super.displayInfo();
+        System.out.print("Roll: " + studentID + " | Program: "
+                + program);
+    }
+}
+
+class UndergraduateStudent extends Student {
+    private int yearOfStudy;
+
+    public UndergraduateStudent(String personID, String name,
+            String email, String studentID, String program,
+            double[] marks, int yearOfStudy) {
+        super(personID, name, email, studentID, program, marks);
+        this.yearOfStudy = yearOfStudy;
+    }
+
+    static class UGGradePolicy {
+        public String assign(double average) {
+            if (average >= 85) return "A+";
+            if (average >= 75) return "A";
+            if (average >= 65) return "B";
+            if (average >= 50) return "C";
+            return "F";
+        }
+    }
+
+    public String computeGrade() {
+        return new UGGradePolicy().assign(getAverage());
+    }
+
+    public void displayInfo() {
+        System.out.println("=== Undergraduate Student ===");
+        super.displayInfo();
+        System.out.println(" | Year: " + yearOfStudy);
+        System.out.printf("Average: %.2f | Grade (UGGradePolicy): %s%n",
+                getAverage(), computeGrade());
+    }
+}
+
+class GraduateStudent extends Student {
+    private String thesisTitle;
+    private String supervisor;
+
+    public GraduateStudent(String personID, String name, String email,
+            String studentID, String program, double[] marks,
+            String thesisTitle, String supervisor) {
+        super(personID, name, email, studentID, program, marks);
+        this.thesisTitle = thesisTitle;
+        this.supervisor = supervisor;
+    }
+
+    static class GradGradePolicy {
+        public String assign(double average) {
+            if (average >= 90) return "A+";
+            if (average >= 80) return "A";
+            if (average >= 70) return "B";
+            if (average >= 60) return "C";
+            return "F";
+        }
+    }
+
+    public String computeGrade() {
+        return new GradGradePolicy().assign(getAverage());
+    }
+
+    public void displayInfo() {
+        System.out.println("\n=== Graduate Student ===");
+        super.displayInfo();
+        System.out.println();
+        System.out.println("Thesis: " + thesisTitle + " | Supervisor: "
+                + supervisor);
+        System.out.printf("Average: %.2f | Grade (GradGradePolicy): "
+                + "%s%n", getAverage(), computeGrade());
+    }
+}
+
+class GradeCalculator {
+    public GradeCalculator() {
+        System.out.println();
+    }
+
+    public String evaluate(double average) {
+        if (average >= 85) return "A+";
+        if (average >= 75) return "A";
+        if (average >= 65) return "B";
+        if (average >= 50) return "C";
+        return "F";
+    }
+
+    public String evaluate(double average, double bonus) {
+        return evaluate(average + bonus);
+    }
+}
+
+// --- Driver Class ---
+public class SchoolSystem {
+    public static void main(String[] args) {
+        double[] m1 = {75, 80, 90};
+        double[] m2 = {85, 88, 92};
+        UndergraduateStudent ug = new UndergraduateStudent(
+                "UG01", "Karim", "karim@uni.edu",
+                "S001", "CSE", m1, 3
+        );
+        GraduateStudent grad = new GraduateStudent(
+                "GR01", "Nila", "nila@uni.edu",
+                "S002", "MS-CSE", m2,
+                "AI Ethics", "Dr. Smith"
+        );
+        ug.displayInfo();
+        System.out.println("Grade: " + ug.computeGrade());
+        grad.displayInfo();
+        System.out.println("Grade: " + grad.computeGrade());
+        GradeCalculator gc = new GradeCalculator();
+        System.out.println("evaluate(81.67)      : " + gc.evaluate(81.67));
+        System.out.println("evaluate(81.67,5.0) : " + gc.evaluate(81.67, 5.0));
+        System.out.println("Total Students: " + Person.totalStudents);
+    }
+}
+\end{lstlisting}
+
+\clearpage
+\markboth{Problem 10: Smart Home Appliance Control System}{Problem 10: Smart Home Appliance Control System}
+\section*{Problem 10: Smart Home Appliance Control System}
+\begin{lstlisting}
+// Problem 10: Smart Home Appliance Control System
+
+// --- Core Implementation ---
+interface Controllable {
+    void turnOn();
+    void turnOff();
+}
+
+abstract class Appliance implements Controllable {
+    private String deviceId;
+    private String brand;
+    private double powerWatts;
+    private boolean isOn;
+    public static int totalDevices = 0;
+
+    public Appliance(String deviceId, String brand, double powerWatts) {
+        this.deviceId = deviceId;
+        this.brand = brand;
+        this.powerWatts = powerWatts;
+        this.isOn = false;
+        totalDevices++;
+    }
+
+    public Appliance(String deviceId, String brand) {
+        this(deviceId, brand, 0.0);
+    }
+
+    static class DeviceSpec {
+        public String modelNumber;
+        public int manufacturingYear;
+
+        public DeviceSpec(String modelNumber, int manufacturingYear) {
+            this.modelNumber = modelNumber;
+            this.manufacturingYear = manufacturingYear;
+        }
+
+        public void display() {
+            System.out.println("Device Spec | Model: " + modelNumber
+                    + " | Year: " + manufacturingYear);
+        }
+    }
+
+    public String getDeviceId() { return deviceId; }
+    public String getBrand() { return brand; }
+    public double getPowerWatts() { return powerWatts; }
+    public boolean isActive() { return isOn; }
+    protected void setOn(boolean isOn) { this.isOn = isOn; }
+    public abstract double energyUsed(double hours);
+    public abstract void displayStatus();
+}
+
+class LightingDevice extends Appliance {
+    private int brightnessLevel;
+    private String color;
+
+    public LightingDevice(String deviceId, String brand,
+            double powerWatts, int brightnessLevel, String color) {
+        super(deviceId, brand, powerWatts);
+        this.brightnessLevel = brightnessLevel;
+        this.color = color;
+    }
+
+    class SceneConfig {
+        public String sceneName;
+        public int targetBrightness;
+
+        public SceneConfig(String sceneName, int targetBrightness) {
+            this.sceneName = sceneName;
+            this.targetBrightness = targetBrightness;
+        }
+
+        public void applyScene() {
+            System.out.println("\n--- Scene Config ---");
+            System.out.println("Scene Name     : " + sceneName);
+            System.out.println("Target Bright  : " + targetBrightness
+                    + "%");
+            System.out.println("Current Color  : " + color);
+            System.out.println("Current Bright : " + brightnessLevel
+                    + "% -> applying " + targetBrightness + "%\n");
+            brightnessLevel = targetBrightness;
+        }
+    }
+
+    public void turnOn() {
+        setOn(true);
+        System.out.println("LightingDevice " + getDeviceId() + " ("
+                + getBrand() + ") is ON.");
+    }
+
+    public void turnOff() {
+        setOn(false);
+        System.out.println("LightingDevice " + getDeviceId() + " ("
+                + getBrand() + ") is OFF.");
+    }
+
+    public double energyUsed(double hours) {
+        return getPowerWatts() * hours / 1000;
+    }
+
+    public void displayStatus() {
+        System.out.println("Device ID           : " + getDeviceId());
+        System.out.println("Brand               : " + getBrand());
+        System.out.println("Power               : " + getPowerWatts()
+                + " W");
+        System.out.println("Status              : "
+                + (isActive() ? "ON" : "OFF"));
+        System.out.println("Brightness          : " + brightnessLevel
+                + "%");
+        System.out.println("Color               : " + color);
+    }
+}
+
+class SmartLightingDevice extends LightingDevice {
+    private boolean voiceControlEnabled;
+    private String automationSchedule;
+
+    public SmartLightingDevice(String deviceId, String brand,
+            double powerWatts, int brightnessLevel, String color,
+            boolean voiceControlEnabled, String automationSchedule) {
+        super(deviceId, brand, powerWatts, brightnessLevel, color);
+        this.voiceControlEnabled = voiceControlEnabled;
+        this.automationSchedule = automationSchedule;
+    }
+
+    public void turnOn() {
+        setOn(true);
+        System.out.println("SmartLightingDevice " + getDeviceId() + " ("
+                + getBrand() + ") is ON. [Voice Control: "
+                + (voiceControlEnabled ? "Enabled" : "Disabled") + "]");
+    }
+
+    public void turnOff() {
+        setOn(false);
+        System.out.println("SmartLightingDevice " + getDeviceId() + " ("
+                + getBrand() + ") is OFF.");
+    }
+
+    public double energyUsed(double hours) {
+        return super.energyUsed(hours) * 0.85;
+    }
+
+    public void displayStatus() {
+        System.out.println("\n=== Smart Lighting Device Status ===");
+        super.displayStatus();
+        System.out.println("Voice Control       : "
+                + (voiceControlEnabled ? "Enabled" : "Disabled"));
+        System.out.println("Automation Schedule : "
+                + automationSchedule);
+    }
+}
+
+class ClimateDevice extends Appliance {
+    private double temperatureC;
+    private String mode;
+
+    public ClimateDevice(String deviceId, String brand,
+            double powerWatts, double temperatureC, String mode) {
+        super(deviceId, brand, powerWatts);
+        this.temperatureC = temperatureC;
+        this.mode = mode;
+    }
+
+    public void turnOn() {
+        setOn(true);
+        System.out.println("ClimateDevice " + getDeviceId() + " ("
+                + getBrand() + ") is ON.");
+    }
+
+    public void turnOff() {
+        setOn(false);
+        System.out.println("ClimateDevice " + getDeviceId() + " ("
+                + getBrand() + ") is OFF.");
+    }
+
+    public double energyUsed(double hours) {
+        return getPowerWatts() * hours / 1000 * 1.2;
+    }
+
+    public void displayStatus() {
+        System.out.println("\n=== Climate Device Status ===");
+        System.out.println("Device ID    : " + getDeviceId());
+        System.out.println("Brand        : " + getBrand());
+        System.out.println("Power        : " + getPowerWatts() + " W");
+        System.out.println("Status       : "
+                + (isActive() ? "ON" : "OFF"));
+        System.out.println("Temperature : " + temperatureC + " C");
+        System.out.println("Mode         : " + mode);
+    }
+}
+
+// --- Driver Class ---
+public class SmartHomeSystem {
+    public static void main(String[] args) {
+        Appliance.DeviceSpec spec = new Appliance.DeviceSpec("PH-L900", 2024);
+        spec.display();
+        SmartLightingDevice sld = new SmartLightingDevice(
+                "L001", "Philips", 10.0, 75,
+                "Warm White", true, "22:00 OFF / 06:00 ON"
+        );
+        ClimateDevice cd = new ClimateDevice(
+                "C001", "Gree", 1500.0, 24.0, "Cool"
+        );
+        sld.turnOn();
+        sld.displayStatus();
+        System.out.println("Energy (8 hrs): " + sld.energyUsed(8) + " kWh");
+        LightingDevice.SceneConfig scene = sld.new SceneConfig("Movie Mode", 30);
+        scene.applyScene();
+        sld.turnOff();
+        cd.turnOn();
+        cd.displayStatus();
+        System.out.println("Energy (5 hrs): " + cd.energyUsed(5) + " kWh");
+        cd.turnOff();
+        System.out.println("Total Devices: " + Appliance.totalDevices);
+    }
+}
+\end{lstlisting}
+
+\clearpage
+\markboth{Problem 11: Airline Reservation System}{Problem 11: Airline Reservation System}
+\section*{Problem 11: Airline Reservation System}
+\begin{lstlisting}
+// Problem 11: Airline Reservation System
+
+// --- Core Implementation ---
+interface Boardable {
+    void generateBoardingPass();
+}
+
+abstract class Person {
+    private String personId;
+    private String fullName;
+    private String nationality;
+
+    public Person(String personId, String fullName,
+            String nationality) {
+        this.personId = personId;
+        this.fullName = fullName;
+        this.nationality = nationality;
+    }
+
+    public Person(String personId, String fullName) {
+        this(personId, fullName, "Unknown");
+    }
+
+    public String getPersonId() { return personId; }
+    public String getFullName() { return fullName; }
+    public String getNationality() { return nationality; }
+    public abstract void displayInfo();
+}
+
+abstract class Passenger extends Person implements Boardable {
+    private String passportNumber;
+    private int seatsBooked;
+    public static int totalBookings = 0;
+
+    public Passenger(String personId, String fullName,
+            String nationality, String passportNumber) {
+        super(personId, fullName, nationality);
+        this.passportNumber = passportNumber;
+        this.seatsBooked = 0;
+    }
+
+    public String getPassportNumber() { return passportNumber; }
+    public int getSeatsBooked() { return seatsBooked; }
+
+    public void bookSeats(int n) {
+        seatsBooked += n;
+        totalBookings++;
+    }
+
+    public abstract double calculateFare(Flight f);
+    public abstract double calculateFare(Flight f, int seats);
+    public abstract void displayInfo();
+}
+
+class PremiumPassenger extends Passenger {
+    private String membershipTier;
+    private double loyaltyMiles;
+
+    public PremiumPassenger(String personId, String fullName,
+            String nationality, String passportNumber,
+            String membershipTier) {
+        super(personId, fullName, nationality, passportNumber);
+        this.membershipTier = membershipTier;
+        this.loyaltyMiles = 0.0;
+    }
+
+    public String getMembershipTier() { return membershipTier; }
+
+    public double calculateFare(Flight f) {
+        return f.getBaseFarePerSeat() * 0.9;
+    }
+
+    public double calculateFare(Flight f, int seats) {
+        return calculateFare(f) * seats;
+    }
+
+    public void addMiles(double miles) {
+        loyaltyMiles += miles;
+        System.out.println("Loyalty Miles after add: " + loyaltyMiles);
+    }
+
+    public void generateBoardingPass() {
+        System.out.println("\n*** PREMIUM BOARDING PASS ***");
+        System.out.println("Passenger: " + getFullName()
+                + " | Flight: N/A | Miles: " + loyaltyMiles);
+    }
+
+    public void displayInfo() {
+        System.out.println("\n=== Premium Passenger ===");
+        System.out.println("ID: " + getPersonId() + " | Name: "
+                + getFullName() + " | Tier: " + membershipTier);
+        System.out.println("Loyalty Miles: " + loyaltyMiles);
+    }
+}
+
+class CorporatePassenger extends PremiumPassenger {
+    private String companyName;
+    private double corporateDiscount;
+    private Flight flight;
+
+    public CorporatePassenger(String personId, String fullName,
+            String nationality, String passportNumber,
+            String membershipTier, String companyName,
+            double corporateDiscount) {
+        super(personId, fullName, nationality, passportNumber,
+                membershipTier);
+        this.companyName = companyName;
+        this.corporateDiscount = corporateDiscount;
+    }
+
+    public double calculateFare(Flight f) {
+        flight = f;
+        return super.calculateFare(f) * (1 - corporateDiscount / 100);
+    }
+
+    public double calculateFare(Flight f, int seats) {
+        return calculateFare(f) * seats;
+    }
+
+    public void generateBoardingPass() {
+        System.out.println("\n*** CORPORATE BOARDING PASS ***");
+        System.out.println("Passenger: " + getFullName() + " | Flight: "
+                + flight.getFlightCode() + " | Dest: "
+                + flight.getDestination() + " | Company: "
+                + companyName);
+    }
+
+    public void displayInfo() {
+        System.out.println("\n=== Corporate Passenger ===");
+        System.out.println("ID: " + getPersonId() + " | Name: "
+                + getFullName() + " | Nationality: "
+                + getNationality());
+        System.out.println("Passport: " + getPassportNumber()
+                + " | Tier: " + getMembershipTier());
+        System.out.println("Company: " + companyName
+                + " | Corp Discount: " + corporateDiscount + "%");
+    }
+}
+
+class Flight {
+    private String flightCode;
+    private String destination;
+    private double baseFarePerSeat;
+    private int totalSeats;
+
+    public Flight(String flightCode, String destination,
+            double baseFarePerSeat, int totalSeats) {
+        this.flightCode = flightCode;
+        this.destination = destination;
+        this.baseFarePerSeat = baseFarePerSeat;
+        this.totalSeats = totalSeats;
+    }
+
+    public String getFlightCode() { return flightCode; }
+    public String getDestination() { return destination; }
+    public double getBaseFarePerSeat() { return baseFarePerSeat; }
+
+    public void displayFlightInfo() {
+        System.out.println("=== Flight Info ===");
+        System.out.println("Flight: " + flightCode + " | Destination: "
+                + destination);
+        System.out.println("Fare/Seat: " + baseFarePerSeat
+                + " | Seats: " + totalSeats);
+    }
+}
+
+// --- Driver Class ---
+public class AirlineSystem {
+    public static void main(String[] args) {
+        Flight f = new Flight("SW201", "Dubai", 15000.0, 180);
+        CorporatePassenger cp = new CorporatePassenger(
+                "P001", "Arif", "Bangladeshi",
+                "BD123456", "Gold", "SUST Corp", 15.0
+        );
+        PremiumPassenger pp = new PremiumPassenger(
+                "P002", "Sadia", "Bangladeshi",
+                "BD654321", "Silver"
+        );
+        f.displayFlightInfo();
+        cp.displayInfo();
+        System.out.println("Corp Fare(1): " + cp.calculateFare(f));
+        System.out.println("Corp Fare(3): " + cp.calculateFare(f, 3));
+        cp.generateBoardingPass();
+        pp.displayInfo();
+        System.out.println("Prem Fare(2): " + pp.calculateFare(f, 2));
+        pp.addMiles(500.0);
+        pp.generateBoardingPass();
+        System.out.println("Total Bookings: " + Passenger.totalBookings);
+    }
+}
+\end{lstlisting}
+
+\clearpage
+\markboth{Problem 12: Insurance Policy Management System}{Problem 12: Insurance Policy Management System}
+\section*{Problem 12: Insurance Policy Management System}
+\begin{lstlisting}
+// Problem 12: Insurance Policy Management System
+
+// --- Core Implementation ---
+interface Claimable {
+    void processClaim();
+}
+
+abstract class Entity {
+    private String entityId;
+    private String fullName;
+    private String contactNumber;
+
+    public Entity(String entityId, String fullName,
+            String contactNumber) {
+        this.entityId = entityId;
+        this.fullName = fullName;
+        this.contactNumber = contactNumber;
+    }
+
+    public Entity(String entityId, String fullName) {
+        this(entityId, fullName, "N/A");
+    }
+
+    public String getEntityId() { return entityId; }
+    public String getFullName() { return fullName; }
+    public String getContactNumber() { return contactNumber; }
+    public abstract void displayProfile();
+}
+
+abstract class PolicyHolder extends Entity implements Claimable {
+    private int age;
+    private String policyNumber;
+    public static int totalPolicies = 0;
+
+    public PolicyHolder(String entityId, String fullName,
+            String contactNumber, int age, String policyNumber) {
+        super(entityId, fullName, contactNumber);
+        this.age = age;
+        this.policyNumber = policyNumber;
+        totalPolicies++;
+    }
+
+    public int getAge() { return age; }
+    public String getPolicyNumber() { return policyNumber; }
+    public abstract double calculatePremium(InsurancePolicy p);
+    public abstract double calculatePremium(InsurancePolicy p, int yrs);
+    public abstract void displayProfile();
+}
+
+class LifeInsured extends PolicyHolder {
+    private String nomineeName;
+    private String nomineeRelation;
+
+    public LifeInsured(String entityId, String fullName,
+            String contactNumber, int age, String policyNumber,
+            String nomineeName, String nomineeRelation) {
+        super(entityId, fullName, contactNumber, age, policyNumber);
+        this.nomineeName = nomineeName;
+        this.nomineeRelation = nomineeRelation;
+    }
+
+    public String getNomineeName() { return nomineeName; }
+    public String getNomineeRelation() { return nomineeRelation; }
+
+    public double calculatePremium(InsurancePolicy p) {
+        return p.getCoverageAmount() * p.getBasePremiumRate() * 1.05;
+    }
+
+    public double calculatePremium(InsurancePolicy p, int yrs) {
+        return calculatePremium(p) * yrs;
+    }
+
+    public void processClaim() {
+        System.out.println("Processing Life Insured Claim for "
+                + getFullName() + "...");
+        System.out.println("Claim forwarded to Nominee: "
+                + nomineeName);
+    }
+
+    public void displayProfile() {
+        System.out.println("\n=== Life Insured Profile ===");
+        System.out.println("ID: " + getEntityId() + " | Name: "
+                + getFullName() + " | Contact: " + getContactNumber());
+        System.out.println("Age: " + getAge() + " | Policy: "
+                + getPolicyNumber());
+        System.out.println("Nominee: " + nomineeName + " ("
+                + nomineeRelation + ")\n");
+    }
+}
+
+class SeniorLifeInsured extends LifeInsured {
+    private double medicalAllowance;
+    private boolean hasSpecialBenefit;
+
+    public SeniorLifeInsured(String entityId, String fullName,
+            String contactNumber, int age, String policyNumber,
+            String nomineeName, String nomineeRelation,
+            double medicalAllowance) {
+        super(entityId, fullName, contactNumber, age, policyNumber,
+                nomineeName, nomineeRelation);
+        this.medicalAllowance = medicalAllowance;
+        this.hasSpecialBenefit = age >= 65;
+    }
+
+    public double calculatePremium(InsurancePolicy p) {
+        return super.calculatePremium(p) + medicalAllowance;
+    }
+
+    public double calculatePremium(InsurancePolicy p, int yrs) {
+        return calculatePremium(p) * yrs;
+    }
+
+    public void processClaim() {
+        System.out.println("Processing SENIOR Claim for "
+                + getFullName() + "...");
+        if (hasSpecialBenefit) {
+            System.out.println("Special Benefit activated! "
+                    + "Medical Allowance: " + medicalAllowance);
+        }
+    }
+
+    public void displayProfile() {
+        System.out.println("\n=== Senior Life Insured Profile ===");
+        System.out.println("ID: " + getEntityId() + " | Name: "
+                + getFullName() + " | Age: " + getAge() + " | Policy: "
+                + getPolicyNumber());
+        System.out.println("Nominee: " + getNomineeName() + " ("
+                + getNomineeRelation() + ")");
+        System.out.println("Medical Allowance: " + medicalAllowance
+                + " | Special Benefit: "
+                + (hasSpecialBenefit ? "YES" : "NO") + "\n");
+    }
+}
+
+class InsurancePolicy {
+    private String policyType;
+    private double coverageAmount;
+    private double basePremiumRate;
+
+    public InsurancePolicy(String policyType, double coverageAmount,
+            double basePremiumRate) {
+        this.policyType = policyType;
+        this.coverageAmount = coverageAmount;
+        this.basePremiumRate = basePremiumRate;
+    }
+
+    public String getPolicyType() { return policyType; }
+    public double getCoverageAmount() { return coverageAmount; }
+    public double getBasePremiumRate() { return basePremiumRate; }
+
+    public void displayPolicy() {
+        System.out.println("=== Insurance Policy ===");
+        System.out.println("Type     : " + policyType);
+        System.out.println("Coverage : " + coverageAmount);
+        System.out.println("Rate     : " + basePremiumRate * 100 + "%");
+    }
+}
+
+// --- Driver Class ---
+public class InsuranceSystem {
+    public static void main(String[] args) {
+        InsurancePolicy ip = new InsurancePolicy("Life", 500000.0, 0.02);
+        LifeInsured li = new LifeInsured(
+                "E001", "Nasrin", "01711000001",
+                45, "POL001", "Rahim", "Spouse"
+        );
+        SeniorLifeInsured si = new SeniorLifeInsured(
+                "E002", "Kamal", "01822000002",
+                68, "POL002", "Sara", "Child", 3000.0
+        );
+        ip.displayPolicy();
+        li.displayProfile();
+        System.out.println("Annual Prem : " + li.calculatePremium(ip));
+        System.out.println("5-yr Prem   : " + li.calculatePremium(ip, 5));
+        li.processClaim();
+        si.displayProfile();
+        System.out.println("Senior Prem : " + si.calculatePremium(ip));
+        si.processClaim();
+        System.out.println("Total Policies: " + PolicyHolder.totalPolicies);
+    }
+}
+\end{lstlisting}
+
+\clearpage
+\markboth{Problem 13: Real Estate Property Listing System}{Problem 13: Real Estate Property Listing System}
+\section*{Problem 13: Real Estate Property Listing System}
+\begin{lstlisting}
+// Problem 13: Real Estate Property Listing System
+
+// --- Core Implementation ---
+interface Listable {
+    void generateListing();
+}
+
+abstract class Asset {
+    private String assetId;
+    private String ownerName;
+    private String registrationDate;
+
+    public Asset(String assetId, String ownerName,
+            String registrationDate) {
+        this.assetId = assetId;
+        this.ownerName = ownerName;
+        this.registrationDate = registrationDate;
+    }
+
+    public Asset(String assetId, String ownerName) {
+        this(assetId, ownerName, "N/A");
+    }
+
+    public String getAssetId() { return assetId; }
+    public String getOwnerName() { return ownerName; }
+    public String getRegistrationDate() { return registrationDate; }
+    public abstract void displayAssetInfo();
+}
+
+abstract class Property extends Asset implements Listable {
+    private String location;
+    private double areaSqFt;
+    private double basePrice;
+    public static int totalListings = 0;
+
+    public Property(String assetId, String ownerName,
+            String registrationDate, String location,
+            double areaSqFt, double basePrice) {
+        super(assetId, ownerName, registrationDate);
+        this.location = location;
+        this.areaSqFt = areaSqFt;
+        this.basePrice = basePrice;
+        totalListings++;
+    }
+
+    public String getLocation() { return location; }
+    public double getAreaSqFt() { return areaSqFt; }
+    public double getBasePrice() { return basePrice; }
+    public abstract double calculatePrice();
+    public abstract double calculatePrice(double discountPct);
+    public abstract void displayAssetInfo();
+}
+
+class ResidentialProperty extends Property {
+    private int bedrooms;
+    private int bathrooms;
+    private boolean hasParking;
+
+    public ResidentialProperty(String assetId, String ownerName,
+            String registrationDate, String location,
+            double areaSqFt, double basePrice, int bedrooms,
+            int bathrooms, boolean hasParking) {
+        super(assetId, ownerName, registrationDate, location,
+                areaSqFt, basePrice);
+        this.bedrooms = bedrooms;
+        this.bathrooms = bathrooms;
+        this.hasParking = hasParking;
+    }
+
+    public int getBedrooms() { return bedrooms; }
+    public int getBathrooms() { return bathrooms; }
+
+    public double calculatePrice() {
+        return getBasePrice() + bedrooms * 50000;
+    }
+
+    public double calculatePrice(double discountPct) {
+        return calculatePrice() * (1 - discountPct / 100);
+    }
+
+    public void generateListing() {
+        System.out.println("\n*** RESIDENTIAL LISTING ***");
+        System.out.println("[" + getAssetId() + "] " + bedrooms
+                + "BHK at " + getLocation() + " | "
+                + (int) getAreaSqFt() + " sqft | Parking: "
+                + (hasParking ? "YES" : "NO") + "\n");
+    }
+
+    public void displayAssetInfo() {
+        System.out.println("=== Residential Property ===");
+        System.out.println("Asset ID : " + getAssetId() + " | Owner: "
+                + getOwnerName() + " | Reg: " + getRegistrationDate());
+        System.out.println("Location : " + getLocation()
+                + " | Area: " + getAreaSqFt() + " sqft");
+        System.out.println("Bedrooms : " + bedrooms + " | Bathrooms: "
+                + bathrooms + " | Parking: "
+                + (hasParking ? "YES" : "NO"));
+    }
+}
+
+class LuxuryResidence extends ResidentialProperty {
+    private boolean hasPool;
+    private boolean hasGym;
+    private double luxuryMarkupPercent;
+
+    public LuxuryResidence(String assetId, String ownerName,
+            String registrationDate, String location,
+            double areaSqFt, double basePrice, int bedrooms,
+            int bathrooms, boolean hasParking, boolean hasPool,
+            boolean hasGym, double luxuryMarkupPercent) {
+        super(assetId, ownerName, registrationDate, location,
+                areaSqFt, basePrice, bedrooms, bathrooms, hasParking);
+        this.hasPool = hasPool;
+        this.hasGym = hasGym;
+        this.luxuryMarkupPercent = luxuryMarkupPercent;
+    }
+
+    public double calculatePrice() {
+        double price = super.calculatePrice()
+                + getBasePrice() * luxuryMarkupPercent / 100;
+        if (hasPool) price += 300000;
+        if (hasGym) price += 150000;
+        return price;
+    }
+
+    public double calculatePrice(double discountPct) {
+        return calculatePrice() * (1 - discountPct / 100);
+    }
+
+    public void generateListing() {
+        System.out.println("\n*** LUXURY LISTING ***");
+        System.out.println("[" + getAssetId() + "] LUXURY "
+                + getBedrooms() + "BHK at " + getLocation()
+                + " | Pool: " + (hasPool ? "YES" : "NO")
+                + " | Gym: " + (hasGym ? "YES" : "NO") + "\n");
+    }
+
+    public void displayAssetInfo() {
+        System.out.println("\n=== Luxury Residence ===");
+        System.out.println("Asset ID : " + getAssetId() + " | Owner: "
+                + getOwnerName() + " | Location: " + getLocation());
+        System.out.println("Area: " + getAreaSqFt() + " sqft | Beds: "
+                + getBedrooms() + " | Baths: " + getBathrooms());
+        System.out.println("Pool: " + (hasPool ? "YES" : "NO")
+                + " | Gym: " + (hasGym ? "YES" : "NO")
+                + " | Markup: " + luxuryMarkupPercent + "%");
+    }
+}
+
+class PropertyAgent {
+    private String agentId;
+    private String agentName;
+    private double commissionRate;
+
+    public PropertyAgent(String agentId, String agentName,
+            double commissionRate) {
+        this.agentId = agentId;
+        this.agentName = agentName;
+        this.commissionRate = commissionRate;
+    }
+
+    public String getAgentName() { return agentName; }
+
+    public double calculateCommission(double salePrice) {
+        return salePrice * commissionRate / 100;
+    }
+
+    public void displayAgentInfo() {
+        System.out.println("\n=== Agent Info ===");
+        System.out.println("ID: " + agentId + " | Name: " + agentName
+                + " | Commission: " + commissionRate + "%\n");
+    }
+}
+
+// --- Driver Class ---
+public class RealEstateSystem {
+    public static void main(String[] args) {
+        PropertyAgent agent = new PropertyAgent("AG01", "Sabbir", 2.5);
+        ResidentialProperty rp = new ResidentialProperty(
+                "A001", "Hasan", "2024-01-10",
+                "Sylhet City", 1200.0, 3500000.0,
+                3, 2, true
+        );
+        LuxuryResidence lr = new LuxuryResidence(
+                "A002", "Mina", "2024-03-20",
+                "Gulshan", 3500.0, 12000000.0,
+                5, 4, true, true, true, 25.0
+        );
+        rp.displayAssetInfo();
+        rp.generateListing();
+        System.out.println("Sale Price   : " + rp.calculatePrice());
+        System.out.println("With 5% Disc : " + rp.calculatePrice(5));
+        lr.displayAssetInfo();
+        lr.generateListing();
+        System.out.println("Luxury Price : " + lr.calculatePrice());
+        agent.displayAgentInfo();
+        System.out.println("Agent Comm   : " +
+                agent.calculateCommission(lr.calculatePrice()));
+        System.out.println("Total Listings: " + Property.totalListings);
+    }
+}
+\end{lstlisting}
+
+\clearpage
+\markboth{Problem 14: Telecommunication Subscriber Billing System}{Problem 14: Telecommunication Subscriber Billing System}
+\section*{Problem 14: Telecommunication Subscriber Billing System}
+\begin{lstlisting}
+// Problem 14: Telecommunication Subscriber Billing System
+
+// --- Core Implementation ---
+interface Invoiceable {
+    void generateInvoice();
+}
+
+abstract class Subscriber {
+    private String subscriberId;
+    private String subscriberName;
+    private String email;
+
+    public Subscriber(String subscriberId, String subscriberName,
+            String email) {
+        this.subscriberId = subscriberId;
+        this.subscriberName = subscriberName;
+        this.email = email;
+    }
+
+    public Subscriber(String subscriberId, String subscriberName) {
+        this(subscriberId, subscriberName, "N/A");
+    }
+
+    public String getSubscriberId() { return subscriberId; }
+    public String getSubscriberName() { return subscriberName; }
+    public String getEmail() { return email; }
+    public abstract void displayProfile();
+}
+
+abstract class MobileSubscriber extends Subscriber {
+    private String phoneNumber;
+    private String networkType;
+    public static int totalSubscribers = 0;
+
+    public MobileSubscriber(String subscriberId, String subscriberName,
+            String email, String phoneNumber, String networkType) {
+        super(subscriberId, subscriberName, email);
+        this.phoneNumber = phoneNumber;
+        this.networkType = networkType;
+        totalSubscribers++;
+    }
+
+    public String getPhoneNumber() { return phoneNumber; }
+    public String getNetworkType() { return networkType; }
+    public abstract void displayProfile();
+}
+
+class PostpaidSubscriber extends MobileSubscriber
+        implements Invoiceable {
+    private double monthlyLimit;
+    private double dataUsedGB;
+    private double ratePerExtraGB;
+
+    public PostpaidSubscriber(String subscriberId,
+            String subscriberName, String email, String phoneNumber,
+            String networkType, double monthlyLimit,
+            double ratePerExtraGB) {
+        super(subscriberId, subscriberName, email, phoneNumber,
+                networkType);
+        this.monthlyLimit = monthlyLimit;
+        this.ratePerExtraGB = ratePerExtraGB;
+    }
+
+    public double calculateBill() {
+        return monthlyLimit;
+    }
+
+    public double calculateBill(double extraGB) {
+        dataUsedGB = extraGB;
+        return monthlyLimit + extraGB * ratePerExtraGB;
+    }
+
+    public void generateInvoice() {
+        double extra = dataUsedGB * ratePerExtraGB;
+        System.out.println("\n--- POSTPAID INVOICE ---");
+        System.out.println("Subscriber: " + getSubscriberName()
+                + " | Phone: " + getPhoneNumber());
+        System.out.println("Monthly Limit: " + monthlyLimit
+                + " | Extra Charge: " + extra + " | Total: "
+                + (monthlyLimit + extra) + "\n");
+    }
+
+    public void displayProfile() {
+        System.out.println("=== Postpaid Subscriber ===");
+        System.out.println("ID    : " + getSubscriberId() + " | Name: "
+                + getSubscriberName() + " | Email: " + getEmail());
+        System.out.println("Phone : " + getPhoneNumber()
+                + " | Network: " + getNetworkType());
+        System.out.println("Limit : " + monthlyLimit
+                + " | Rate/ExtraGB: " + ratePerExtraGB + "\n");
+    }
+}
+
+class PremiumPostpaid extends PostpaidSubscriber {
+    private String managerName;
+    private double rolloverDataGB;
+
+    public PremiumPostpaid(String subscriberId, String subscriberName,
+            String email, String phoneNumber, String networkType,
+            double monthlyLimit, double ratePerExtraGB,
+            String managerName, double rolloverDataGB) {
+        super(subscriberId, subscriberName, email, phoneNumber,
+                networkType, monthlyLimit, ratePerExtraGB);
+        this.managerName = managerName;
+        this.rolloverDataGB = rolloverDataGB;
+    }
+
+    public double calculateBill() {
+        return super.calculateBill();
+    }
+
+    public double calculateBill(double extraGB) {
+        return super.calculateBill(
+                Math.max(0, extraGB - rolloverDataGB));
+    }
+
+    public void generateInvoice() {
+        System.out.println("\n--- PREMIUM INVOICE ---");
+        System.out.println("Subscriber: " + getSubscriberName()
+                + " | Manager: " + managerName);
+        System.out.println("Base: " + calculateBill()
+                + " | Rollover Applied: " + rolloverDataGB
+                + " GB | Total: " + calculateBill(0) + "\n");
+    }
+
+    public void displayProfile() {
+        System.out.println("=== Premium Postpaid ===");
+        System.out.println("ID      : " + getSubscriberId()
+                + " | Name: " + getSubscriberName()
+                + " | Network: " + getNetworkType());
+        System.out.println("Limit   : " + calculateBill()
+                + " | Rollover: " + rolloverDataGB + " GB");
+        System.out.println("Manager : " + managerName + "\n");
+    }
+}
+
+class SimCard {
+    private String simNumber;
+    private String operator;
+    private String activationDate;
+
+    public SimCard(String simNumber, String operator,
+            String activationDate) {
+        this.simNumber = simNumber;
+        this.operator = operator;
+        this.activationDate = activationDate;
+    }
+
+    public String getSimNumber() { return simNumber; }
+
+    public void displaySimInfo() {
+        System.out.println("=== SIM Card Info ===");
+        System.out.println("SIM : " + simNumber + " | Operator: "
+                + operator + " | Activated: " + activationDate + "\n");
+    }
+}
+
+// --- Driver Class ---
+public class TelecomSystem {
+    public static void main(String[] args) {
+        SimCard sim = new SimCard(
+                "8801911XXXXXX", "ConnectBD", "2023-06-01"
+        );
+        PostpaidSubscriber ps = new PostpaidSubscriber(
+                "S001", "Ruhul", "ruhul@mail.com",
+                "01911000001", "4G", 500.0, 30.0
+        );
+        PremiumPostpaid pp = new PremiumPostpaid(
+                "S002", "Farida", "farida@mail.com",
+                "01922000002", "5G", 800.0, 25.0,
+                "Mr. Alam", 3.0
+        );
+        sim.displaySimInfo();
+        ps.displayProfile();
+        System.out.println("Bill (8GB used) : " + ps.calculateBill(8));
+        ps.generateInvoice();
+        pp.displayProfile();
+        System.out.println("Premium Bill    : " + pp.calculateBill());
+        pp.generateInvoice();
+        System.out.println("Total Subscribers: " +
+                MobileSubscriber.totalSubscribers);
+    }
+}
+\end{lstlisting}
+
+\clearpage
+\markboth{Problem 15: University Staff Payroll \& Publication System}{Problem 15: University Staff Payroll \& Publication System}
+\section*{Problem 15: University Staff Payroll \& Publication System}
+\begin{lstlisting}
+// Problem 15: University Staff Payroll & Publication System
+
+// --- Core Implementation ---
+interface Publishable {
+    void publishResearch();
+}
+
+abstract class Person {
+    private String personId;
+    private String fullName;
+    private String dateOfBirth;
+
+    public Person(String personId, String fullName,
+            String dateOfBirth) {
+        this.personId = personId;
+        this.fullName = fullName;
+        this.dateOfBirth = dateOfBirth;
+    }
+
+    public Person(String personId, String fullName) {
+        this(personId, fullName, "N/A");
+    }
+
+    public String getPersonId() { return personId; }
+    public String getFullName() { return fullName; }
+    public String getDateOfBirth() { return dateOfBirth; }
+    public abstract void displayInfo();
+}
+
+abstract class Staff extends Person {
+    private String designation;
+    private double basicSalary;
+    private int joiningYear;
+    public static int totalStaff = 0;
+
+    public Staff(String personId, String fullName, String dateOfBirth,
+            String designation, double basicSalary, int joiningYear) {
+        super(personId, fullName, dateOfBirth);
+        this.designation = designation;
+        this.basicSalary = basicSalary;
+        this.joiningYear = joiningYear;
+        totalStaff++;
+    }
+
+    public String getDesignation() { return designation; }
+    public double getBasicSalary() { return basicSalary; }
+    public int getJoiningYear() { return joiningYear; }
+    public abstract double calculateCompensation();
+    public abstract double calculateCompensation(int months);
+    public abstract void displayInfo();
+}
+
+class AcademicStaff extends Staff implements Publishable {
+    private int publicationsCount;
+    private double researchGrantAmount;
+    private String specialization;
+
+    public AcademicStaff(String personId, String fullName,
+            String dateOfBirth, String designation, double basicSalary,
+            int joiningYear, int publicationsCount,
+            double researchGrantAmount, String specialization) {
+        super(personId, fullName, dateOfBirth, designation,
+                basicSalary, joiningYear);
+        this.publicationsCount = publicationsCount;
+        this.researchGrantAmount = researchGrantAmount;
+        this.specialization = specialization;
+    }
+
+    public int getPublicationsCount() { return publicationsCount; }
+    public String getSpecialization() { return specialization; }
+
+    public double calculateCompensation() {
+        return getBasicSalary() + researchGrantAmount;
+    }
+
+    public double calculateCompensation(int months) {
+        return calculateCompensation() * months;
+    }
+
+    public void publishResearch() {
+        System.out.println("\nPublished " + publicationsCount
+                + " research papers in " + specialization + ".");
+    }
+
+    public void displayInfo() {
+        System.out.println("=== Academic Staff ===");
+        System.out.println("ID: " + getPersonId() + " | Name: "
+                + getFullName() + " | DOB: " + getDateOfBirth());
+        System.out.println("Designation: " + getDesignation()
+                + " | Salary: " + getBasicSalary());
+        System.out.println("Joined: " + getJoiningYear()
+                + " | Specialization: " + specialization
+                + " | Publications: " + publicationsCount);
+        System.out.println("Research Grant: " + researchGrantAmount
+                + "\n");
+    }
+}
+
+class SeniorProfessor extends AcademicStaff {
+    private int phdStudentsSupervised;
+    private double conferenceBonus;
+
+    public SeniorProfessor(String personId, String fullName,
+            String dateOfBirth, String designation, double basicSalary,
+            int joiningYear, int publicationsCount,
+            double researchGrantAmount, String specialization,
+            int phdStudentsSupervised, double conferenceBonus) {
+        super(personId, fullName, dateOfBirth, designation,
+                basicSalary, joiningYear, publicationsCount,
+                researchGrantAmount, specialization);
+        this.phdStudentsSupervised = phdStudentsSupervised;
+        this.conferenceBonus = conferenceBonus;
+    }
+
+    public double calculateCompensation() {
+        return super.calculateCompensation() + conferenceBonus;
+    }
+
+    public double calculateCompensation(int months) {
+        return calculateCompensation() * months;
+    }
+
+    public void publishResearch() {
+        System.out.println("\nPublished " + getPublicationsCount()
+                + " papers in " + getSpecialization()
+                + ". Supervising " + phdStudentsSupervised
+                + " PhD students.");
+    }
+
+    public void displayInfo() {
+        System.out.println("\n=== Senior Professor ===");
+        System.out.println("ID: " + getPersonId() + " | Name: "
+                + getFullName() + " | Designation: "
+                + getDesignation());
+        System.out.println("Salary: " + getBasicSalary()
+                + " | Specialization: " + getSpecialization()
+                + " | Publications: " + getPublicationsCount());
+        System.out.println("PhD Students Supervised: "
+                + phdStudentsSupervised + " | Conference Bonus: "
+                + conferenceBonus + "\n");
+    }
+}
+
+class Department {
+    private String deptCode;
+    private String deptName;
+    private String hod;
+
+    public Department(String deptCode, String deptName, String hod) {
+        this.deptCode = deptCode;
+        this.deptName = deptName;
+        this.hod = hod;
+    }
+
+    public String getDeptName() { return deptName; }
+
+    public void displayDeptInfo() {
+        System.out.println("=== Department Info ===");
+        System.out.println("Code: " + deptCode + " | Name: " + deptName
+                + " | HOD: " + hod + "\n");
+    }
+}
+
+// --- Driver Class ---
+public class StaffPayrollSystem {
+    public static void main(String[] args) {
+        Department dept = new Department("CSE", "Computer Science",
+                "Prof. Karim");
+        AcademicStaff as = new AcademicStaff(
+                "ST01", "Dr. Nusrat", "1985-04-12",
+                "Associate Prof", 75000.0, 2015,
+                18, 15000.0, "ML"
+        );
+        SeniorProfessor sp = new SeniorProfessor(
+                "ST02", "Prof. Jamal", "1970-09-01",
+                "Professor", 120000.0, 2005,
+                45, 30000.0, "AI", 8, 20000.0
+        );
+        dept.displayDeptInfo();
+        as.displayInfo();
+        System.out.println("Monthly Comp : "
+                + as.calculateCompensation());
+        System.out.println("6-Month Comp : "
+                + as.calculateCompensation(6));
+        as.publishResearch();
+        sp.displayInfo();
+        System.out.println("Senior Monthly: "
+                + sp.calculateCompensation());
+        sp.publishResearch();
+        System.out.println("Total Staff: " + Staff.totalStaff);
+    }
+}
+\end{lstlisting}
+
+\clearpage
+\markboth{Problem 16: Online Gaming Platform Ranking System}{Problem 16: Online Gaming Platform Ranking System}
+\section*{Problem 16: Online Gaming Platform Ranking System}
+\begin{lstlisting}
+// Problem 16: Online Gaming Platform Ranking System
+
+// --- Core Implementation ---
+interface Rankable {
+    void updateRank();
+}
+
+abstract class User {
+    private String userId;
+    private String username;
+    private String email;
+
+    public User(String userId, String username, String email) {
+        this.userId = userId;
+        this.username = username;
+        this.email = email;
+    }
+
+    public User(String userId, String username) {
+        this(userId, username, "N/A");
+    }
+
+    public String getUserId() { return userId; }
+    public String getUsername() { return username; }
+    public String getEmail() { return email; }
+    public abstract void displayProfile();
+}
+
+abstract class GamePlayer extends User {
+    private int gamesPlayed;
+    private int wins;
+    public static int totalUsers = 0;
+
+    public GamePlayer(String userId, String username, String email,
+            int gamesPlayed, int wins) {
+        super(userId, username, email);
+        this.gamesPlayed = gamesPlayed;
+        this.wins = wins;
+        totalUsers++;
+    }
+
+    public int getGamesPlayed() { return gamesPlayed; }
+    public int getWins() { return wins; }
+
+    public double getWinRate() {
+        return Math.round(wins * 10000.0 / gamesPlayed) / 100.0;
+    }
+
+    public abstract int calculateXP(boolean isWin);
+    public abstract int calculateXP(boolean isWin, int kills);
+    public abstract void displayProfile();
+}
+
+class RankedPlayer extends GamePlayer implements Rankable {
+    private String rankTier;
+    private int rankPoints;
+    private int seasonWins;
+
+    public RankedPlayer(String userId, String username, String email,
+            int gamesPlayed, int wins, String rankTier,
+            int rankPoints) {
+        super(userId, username, email, gamesPlayed, wins);
+        this.rankTier = rankTier;
+        this.rankPoints = rankPoints;
+    }
+
+    public String getRankTier() { return rankTier; }
+    public int getRankPoints() { return rankPoints; }
+
+    public void addRankPoints(int points) {
+        rankPoints += points;
+        if (rankPoints >= 4000) rankTier = "LEGENDARY";
+        else if (rankPoints >= 1600) rankTier = "PLATINUM";
+        else rankTier = "GOLD";
+    }
+
+    public int calculateXP(boolean isWin) {
+        return isWin ? 200 : 50;
+    }
+
+    public int calculateXP(boolean isWin, int kills) {
+        return calculateXP(isWin) + kills * 10;
+    }
+
+    public void updateRank() {
+        addRankPoints(calculateXP(true));
+        System.out.println("Rank Updated: " + getUsername()
+                + " is now " + rankTier + " (" + rankPoints + " pts)");
+    }
+
+    public void displayProfile() {
+        System.out.println("=== Ranked Player Card ===");
+        System.out.println("User: " + getUsername() + " | Email: "
+                + getEmail());
+        System.out.println("Games: " + getGamesPlayed() + " | Wins: "
+                + getWins() + " | Win Rate: " + getWinRate() + "%");
+        System.out.println("Tier: " + rankTier + " | Rank Points: "
+                + rankPoints + "\n");
+    }
+}
+
+class ProPlayer extends RankedPlayer {
+    private String sponsorName;
+    private int tournamentWins;
+    private double prizeMoneyEarned;
+
+    public ProPlayer(String userId, String username, String email,
+            int gamesPlayed, int wins, String rankTier, int rankPoints,
+            String sponsorName, int tournamentWins,
+            double prizeMoneyEarned) {
+        super(userId, username, email, gamesPlayed, wins, rankTier,
+                rankPoints);
+        this.sponsorName = sponsorName;
+        this.tournamentWins = tournamentWins;
+        this.prizeMoneyEarned = prizeMoneyEarned;
+    }
+
+    public int calculateXP(boolean isWin) {
+        return super.calculateXP(isWin) + 100;
+    }
+
+    public int calculateXP(boolean isWin, int kills) {
+        return calculateXP(isWin) + kills * 10;
+    }
+
+    public void updateRank() {
+        addRankPoints(calculateXP(true));
+        System.out.println("Pro Rank Updated: " + getUsername()
+                + " remains " + getRankTier() + " (" + getRankPoints()
+                + " pts, " + tournamentWins + " tournament wins)");
+    }
+
+    public void displayProfile() {
+        System.out.println("\n=== Pro Player Card ===");
+        System.out.println("User: " + getUsername() + " | Games: "
+                + getGamesPlayed() + " | Wins: " + getWins());
+        System.out.println("Tier: " + getRankTier()
+                + " | Rank Points: " + getRankPoints());
+        System.out.println("Sponsor: " + sponsorName
+                + " | Tournament Wins: " + tournamentWins);
+        System.out.println("Prize Money: " + prizeMoneyEarned + "\n");
+    }
+}
+
+class GameTitle {
+    private String gameId;
+    private String gameName;
+    private String genre;
+
+    public GameTitle(String gameId, String gameName, String genre) {
+        this.gameId = gameId;
+        this.gameName = gameName;
+        this.genre = genre;
+    }
+
+    public String getGameName() { return gameName; }
+
+    public void displayGameInfo() {
+        System.out.println("=== Game Title ===");
+        System.out.println("ID: " + gameId + " | Name: " + gameName
+                + " | Genre: " + genre + "\n");
+    }
+}
+
+// --- Driver Class ---
+public class GamingPlatform {
+    public static void main(String[] args) {
+        GameTitle gt = new GameTitle("G001", "ValorStrike", "FPS");
+        RankedPlayer rp = new RankedPlayer(
+                "U001", "ShadowX", "shadow@arena.com",
+                120, 80, "Gold", 1500
+        );
+        ProPlayer pp = new ProPlayer(
+                "U002", "NightHawk", "hawk@arena.com",
+                500, 420, "Diamond", 4200,
+                "RedBull", 12, 850000.0
+        );
+        gt.displayGameInfo();
+        rp.displayProfile();
+        System.out.println("XP (win)          : "
+                + rp.calculateXP(true));
+        System.out.println("XP (win,15 kills): "
+                + rp.calculateXP(true, 15));
+        rp.updateRank();
+        pp.displayProfile();
+        System.out.println("Pro XP (win): " + pp.calculateXP(true));
+        pp.updateRank();
+        System.out.println("Total Users: " + GamePlayer.totalUsers);
+    }
+}
+\end{lstlisting}
+
+\clearpage
+\markboth{Problem 17: Warehouse Inventory and Supply Chain System}{Problem 17: Warehouse Inventory and Supply Chain System}
+\section*{Problem 17: Warehouse Inventory and Supply Chain System}
+\begin{lstlisting}
+// Problem 17: Warehouse Inventory and Supply Chain System
+
+// --- Core Implementation ---
+interface Trackable {
+    void generateStockReport();
+}
+
+abstract class Item {
+    private String itemId;
+    private String itemName;
+    private String unitOfMeasure;
+
+    public Item(String itemId, String itemName, String unitOfMeasure) {
+        this.itemId = itemId;
+        this.itemName = itemName;
+        this.unitOfMeasure = unitOfMeasure;
+    }
+
+    public Item(String itemId, String itemName) {
+        this(itemId, itemName, "pcs");
+    }
+
+    public String getItemId() { return itemId; }
+    public String getItemName() { return itemName; }
+    public String getUnitOfMeasure() { return unitOfMeasure; }
+    public abstract void displayItemInfo();
+}
+
+abstract class InventoryItem extends Item {
+    private int quantity;
+    private double unitCost;
+    private String supplierName;
+    public static int totalItemTypes = 0;
+
+    public InventoryItem(String itemId, String itemName,
+            String unitOfMeasure, int quantity, double unitCost,
+            String supplierName) {
+        super(itemId, itemName, unitOfMeasure);
+        this.quantity = quantity;
+        this.unitCost = unitCost;
+        this.supplierName = supplierName;
+        totalItemTypes++;
+    }
+
+    public int getQuantity() { return quantity; }
+    public double getUnitCost() { return unitCost; }
+    public String getSupplierName() { return supplierName; }
+    public abstract double calculateStockValue();
+    public abstract double calculateStockValue(int days);
+    public abstract void displayItemInfo();
+}
+
+class PerishableItem extends InventoryItem implements Trackable {
+    private String expiryDate;
+    private int shelfLifeDays;
+    private boolean isExpired;
+
+    public PerishableItem(String itemId, String itemName,
+            String unitOfMeasure, int quantity, double unitCost,
+            String supplierName, String expiryDate, int shelfLifeDays) {
+        super(itemId, itemName, unitOfMeasure, quantity, unitCost,
+                supplierName);
+        this.expiryDate = expiryDate;
+        this.shelfLifeDays = shelfLifeDays;
+        this.isExpired = false;
+    }
+
+    public String getExpiryDate() { return expiryDate; }
+
+    public double calculateStockValue() {
+        return getQuantity() * getUnitCost();
+    }
+
+    public double calculateStockValue(int days) {
+        if (days > shelfLifeDays) {
+            return 0;
+        }
+        return calculateStockValue();
+    }
+
+    public String checkExpiry() {
+        return isExpired ? "Expired" : "Not Expired";
+    }
+
+    public void generateStockReport() {
+        System.out.println("\n--- PERISHABLE STOCK REPORT ---");
+        System.out.println("Item: " + getItemName() + " | Qty: "
+                + getQuantity() + " | Value: " + calculateStockValue()
+                + " | Expires: " + expiryDate + "\n");
+    }
+
+    public void displayItemInfo() {
+        System.out.println("=== Perishable Item ===");
+        System.out.println("ID: " + getItemId() + " | Name: "
+                + getItemName() + " | Unit: " + getUnitOfMeasure());
+        System.out.println("Qty: " + getQuantity() + " | Unit Cost: "
+                + getUnitCost() + " | Supplier: " + getSupplierName());
+        System.out.println("Expiry: " + expiryDate + " | Shelf Life: "
+                + shelfLifeDays + " days\n");
+    }
+}
+
+class ColdChainItem extends PerishableItem {
+    private double requiredTempC;
+    private double coldStorageCostPerDay;
+
+    public ColdChainItem(String itemId, String itemName,
+            String unitOfMeasure, int quantity, double unitCost,
+            String supplierName, String expiryDate, int shelfLifeDays,
+            double requiredTempC, double coldStorageCostPerDay) {
+        super(itemId, itemName, unitOfMeasure, quantity, unitCost,
+                supplierName, expiryDate, shelfLifeDays);
+        this.requiredTempC = requiredTempC;
+        this.coldStorageCostPerDay = coldStorageCostPerDay;
+    }
+
+    public double calculateStockValue() {
+        return super.calculateStockValue() + coldStorageCostPerDay;
+    }
+
+    public double calculateStockValue(int days) {
+        return super.calculateStockValue()
+                + coldStorageCostPerDay * days;
+    }
+
+    public void generateStockReport() {
+        System.out.println("\n--- COLD CHAIN STOCK REPORT ---");
+        System.out.println("Item: " + getItemName() + " | Qty: "
+                + getQuantity() + " | Temp: " + requiredTempC
+                + "°C | Cold Value: " + calculateStockValue() + "\n");
+    }
+
+    public void displayItemInfo() {
+        System.out.println("=== Cold Chain Item ===");
+        System.out.println("ID: " + getItemId() + " | Name: "
+                + getItemName() + " | Unit: " + getUnitOfMeasure());
+        System.out.println("Qty: " + getQuantity() + " | Unit Cost: "
+                + getUnitCost() + " | Supplier: " + getSupplierName());
+        System.out.println("Expiry: " + getExpiryDate()
+                + " | Required Temp: " + requiredTempC
+                + "°C | Cold Cost/Day: " + coldStorageCostPerDay
+                + "\n");
+    }
+}
+
+class Warehouse {
+    private String warehouseId;
+    private String location;
+    private double capacityTons;
+
+    public Warehouse(String warehouseId, String location,
+            double capacityTons) {
+        this.warehouseId = warehouseId;
+        this.location = location;
+        this.capacityTons = capacityTons;
+    }
+
+    public String getLocation() { return location; }
+
+    public void displayWarehouseInfo() {
+        System.out.println("=== Warehouse Info ===");
+        System.out.println("ID: " + warehouseId + " | Location: "
+                + location + " | Capacity: " + capacityTons
+                + " tons\n");
+    }
+}
+
+// --- Driver Class ---
+public class InventorySystem {
+    public static void main(String[] args) {
+        Warehouse wh = new Warehouse(
+                "WH01", "Sylhet Industrial Zone", 500.0
+        );
+        PerishableItem pi = new PerishableItem(
+                "I001", "Fresh Mango", "kg",
+                200, 80.0, "AgroFresh",
+                "2025-07-15", 30
+        );
+        ColdChainItem ci = new ColdChainItem(
+                "I002", "Frozen Fish", "kg",
+                500, 150.0, "SeaFarm",
+                "2025-12-01", 90, -18.0, 500.0
+        );
+        wh.displayWarehouseInfo();
+        pi.displayItemInfo();
+        System.out.println("Expiry Status  : " + pi.checkExpiry());
+        System.out.println("Stock Value    : " + pi.calculateStockValue());
+        System.out.println("Value (10 days): " + pi.calculateStockValue(10));
+        pi.generateStockReport();
+        ci.displayItemInfo();
+        System.out.println("Cold Value     : " + ci.calculateStockValue());
+        System.out.println("Cold (30 days): " + ci.calculateStockValue(30));
+        ci.generateStockReport();
+        System.out.println("Total Item Types: " + InventoryItem.totalItemTypes);
+    }
+}
+\end{lstlisting}
+
+\clearpage
+\markboth{Problem 18: Media Streaming Platform Subscription System}{Problem 18: Media Streaming Platform Subscription System}
+\section*{Problem 18: Media Streaming Platform Subscription System}
+\begin{lstlisting}
+// Problem 18: Media Streaming Platform Subscription System
+
+// --- Core Implementation ---
+interface Streamable {
+    void startStream();
+}
+
+abstract class Account {
+    private String accountId;
+    private String ownerEmail;
+    private String password;
+
+    public Account(String accountId, String ownerEmail,
+            String password) {
+        this.accountId = accountId;
+        this.ownerEmail = ownerEmail;
+        this.password = password;
+    }
+
+    public Account(String accountId, String ownerEmail) {
+        this(accountId, ownerEmail, "1234");
+    }
+
+    public String getAccountId() { return accountId; }
+    public String getOwnerEmail() { return ownerEmail; }
+    public abstract void displayAccountInfo();
+}
+
+abstract class StreamingAccount extends Account {
+    private double watchedHours;
+    private double dataLimitGB;
+    public static int totalAccounts = 0;
+
+    public StreamingAccount(String accountId, String ownerEmail,
+            String password, double dataLimitGB) {
+        super(accountId, ownerEmail, password);
+        this.watchedHours = 0;
+        this.dataLimitGB = dataLimitGB;
+        totalAccounts++;
+    }
+
+    public double getWatchedHours() { return watchedHours; }
+    public double getDataLimitGB() { return dataLimitGB; }
+    public void addWatchTime(double hrs) { watchedHours += hrs; }
+    public abstract double calculateMonthlyCharge();
+    public abstract double calculateMonthlyCharge(int extraDataGB);
+    public abstract void displayAccountInfo();
+}
+
+class PaidAccount extends StreamingAccount implements Streamable {
+    private String planName;
+    private double monthlyFee;
+    private boolean isHDEnabled;
+
+    public PaidAccount(String accountId, String ownerEmail,
+            String password, double dataLimitGB, String planName,
+            double monthlyFee, boolean isHDEnabled) {
+        super(accountId, ownerEmail, password, dataLimitGB);
+        this.planName = planName;
+        this.monthlyFee = monthlyFee;
+        this.isHDEnabled = isHDEnabled;
+    }
+
+    public String getPlanName() { return planName; }
+    public double calculateMonthlyCharge() { return monthlyFee; }
+
+    public double calculateMonthlyCharge(int extraDataGB) {
+        return calculateMonthlyCharge() + extraDataGB * 50;
+    }
+
+    public void startStream() {
+        System.out.println("\nStreaming started for " + getOwnerEmail()
+                + " | HD: " + (isHDEnabled ? "YES" : "NO") + "\n");
+    }
+
+    public void displayAccountInfo() {
+        System.out.println("=== Paid Account ===");
+        System.out.println("Account ID : " + getAccountId()
+                + " | Email: " + getOwnerEmail());
+        System.out.println("Data Limit : " + getDataLimitGB()
+                + " GB | Plan: " + planName);
+        System.out.println("Fee        : " + monthlyFee + " | HD: "
+                + (isHDEnabled ? "ENABLED" : "DISABLED") + "\n");
+    }
+}
+
+class FamilyPlanAccount extends PaidAccount {
+    private int maxProfiles;
+    private int activeProfiles;
+    private double sharedDataPoolGB;
+
+    public FamilyPlanAccount(String accountId, String ownerEmail,
+            String password, double dataLimitGB, String planName,
+            double monthlyFee, boolean isHDEnabled, int maxProfiles,
+            double sharedDataPoolGB) {
+        super(accountId, ownerEmail, password, dataLimitGB, planName,
+                monthlyFee, isHDEnabled);
+        this.maxProfiles = maxProfiles;
+        this.activeProfiles = 1;
+        this.sharedDataPoolGB = sharedDataPoolGB;
+    }
+
+    public double calculateMonthlyCharge() {
+        return super.calculateMonthlyCharge() + activeProfiles * 100;
+    }
+
+    public double calculateMonthlyCharge(int extraDataGB) {
+        return calculateMonthlyCharge() + extraDataGB * 50;
+    }
+
+    public void startStream() {
+        System.out.println("\nFamily streaming started | "
+                + "Active Profiles: " + activeProfiles + "/"
+                + maxProfiles);
+    }
+
+    public void displayAccountInfo() {
+        System.out.println("=== Family Plan Account ===");
+        System.out.println("Account ID     : " + getAccountId()
+                + " | Email: " + getOwnerEmail());
+        System.out.println("Plan           : " + getPlanName()
+                + " | Fee: " + super.calculateMonthlyCharge());
+        System.out.println("Max Profiles   : " + maxProfiles
+                + " | Active: " + activeProfiles);
+        System.out.println("Shared Pool    : " + sharedDataPoolGB
+                + " GB\n");
+    }
+}
+
+class ContentItem {
+    private String contentId;
+    private String title;
+    private int durationMins;
+
+    public ContentItem(String contentId, String title,
+            int durationMins) {
+        this.contentId = contentId;
+        this.title = title;
+        this.durationMins = durationMins;
+    }
+
+    public String getTitle() { return title; }
+
+    public void displayContentInfo() {
+        System.out.println("=== Content Info ===");
+        System.out.println("ID: " + contentId + " | Title: " + title
+                + " | Duration: " + durationMins + " mins\n");
+    }
+}
+
+// --- Driver Class ---
+public class StreamingSystem {
+    public static void main(String[] args) {
+        ContentItem ci = new ContentItem(
+                "C001", "Dragon Chronicles", 142
+        );
+        PaidAccount pa = new PaidAccount(
+                "A001", "rana@mail.com", "pass123",
+                50.0, "Standard", 499.0, true
+        );
+        FamilyPlanAccount fa = new FamilyPlanAccount(
+                "A002", "mitu@mail.com", "pass456",
+                200.0, "Family", 999.0, true, 5, 200.0
+        );
+        ci.displayContentInfo();
+        pa.displayAccountInfo();
+        System.out.println("Monthly Charge : " + pa.calculateMonthlyCharge());
+        System.out.println("With 5GB extra : " + pa.calculateMonthlyCharge(5));
+        pa.startStream();
+        fa.displayAccountInfo();
+        System.out.println("Family Charge  : " + fa.calculateMonthlyCharge());
+        fa.startStream();
+        System.out.println("Total Accounts: " + StreamingAccount.totalAccounts);
+    }
+}
+\end{lstlisting}
+
+\clearpage
+\markboth{Problem 19: Agricultural Farm Management \& Yield System}{Problem 19: Agricultural Farm Management \& Yield System}
+\section*{Problem 19: Agricultural Farm Management \& Yield System}
+\begin{lstlisting}
+// Problem 19: Agricultural Farm Management & Yield System
+
+// --- Core Implementation ---
+interface Harvestable {
+    void generateHarvestReport();
+}
+
+abstract class FarmAsset {
+    private String assetId;
+    private String farmName;
+    private String ownerName;
+
+    public FarmAsset(String assetId, String farmName,
+            String ownerName) {
+        this.assetId = assetId;
+        this.farmName = farmName;
+        this.ownerName = ownerName;
+    }
+
+    public FarmAsset(String assetId, String farmName) {
+        this(assetId, farmName, "Unknown");
+    }
+
+    public String getAssetId() { return assetId; }
+    public String getFarmName() { return farmName; }
+    public String getOwnerName() { return ownerName; }
+    public abstract void displayAssetInfo();
+}
+
+abstract class Crop extends FarmAsset {
+    private String cropName;
+    private String plantingDate;
+    private double areaAcres;
+    public static int totalCropTypes = 0;
+
+    public Crop(String assetId, String farmName, String ownerName,
+            String cropName, String plantingDate, double areaAcres) {
+        super(assetId, farmName, ownerName);
+        this.cropName = cropName;
+        this.plantingDate = plantingDate;
+        this.areaAcres = areaAcres;
+        totalCropTypes++;
+    }
+
+    public String getCropName() { return cropName; }
+    public String getPlantingDate() { return plantingDate; }
+    public double getAreaAcres() { return areaAcres; }
+    public abstract double calculateRevenue();
+    public abstract double calculateRevenue(double actualYieldKg);
+    public abstract void displayAssetInfo();
+}
+
+class CashCrop extends Crop implements Harvestable {
+    private double marketPricePerKg;
+    private double expectedYieldKgPerAcre;
+    private String harvestDate;
+
+    public CashCrop(String assetId, String farmName, String ownerName,
+            String cropName, String plantingDate, double areaAcres,
+            double marketPricePerKg, double expectedYieldKgPerAcre,
+            String harvestDate) {
+        super(assetId, farmName, ownerName, cropName, plantingDate,
+                areaAcres);
+        this.marketPricePerKg = marketPricePerKg;
+        this.expectedYieldKgPerAcre = expectedYieldKgPerAcre;
+        this.harvestDate = harvestDate;
+    }
+
+    public double getMarketPricePerKg() { return marketPricePerKg; }
+
+    public double calculateRevenue() {
+        return getAreaAcres() * expectedYieldKgPerAcre
+                * marketPricePerKg;
+    }
+
+    public double calculateRevenue(double actualYieldKg) {
+        return actualYieldKg * marketPricePerKg;
+    }
+
+    public void generateHarvestReport() {
+        System.out.println("\n--- HARVEST REPORT: " + getCropName()
+                + " ---");
+        System.out.println("Total Expected: "
+                + getAreaAcres() * expectedYieldKgPerAcre
+                + " kg | Revenue: " + calculateRevenue() + "\n");
+    }
+
+    public void displayAssetInfo() {
+        System.out.println("=== Cash Crop Details ===");
+        System.out.println("Asset ID   : " + getAssetId() + " | Farm: "
+                + getFarmName() + " | Owner: " + getOwnerName());
+        System.out.println("Crop       : " + getCropName() + " | Area: "
+                + getAreaAcres() + " acres | Planted: "
+                + getPlantingDate());
+        System.out.println("Market Price: " + marketPricePerKg
+                + "/kg | Expected Yield: " + expectedYieldKgPerAcre
+                + " kg/acre | Harvest: " + harvestDate + "\n");
+    }
+}
+
+class ExportCrop extends CashCrop {
+    private String exportDestination;
+    private String certificationLabel;
+    private double exportPremiumPercent;
+
+    public ExportCrop(String assetId, String farmName, String ownerName,
+            String cropName, String plantingDate, double areaAcres,
+            double marketPricePerKg, double expectedYieldKgPerAcre,
+            String harvestDate, String exportDestination,
+            String certificationLabel, double exportPremiumPercent) {
+        super(assetId, farmName, ownerName, cropName, plantingDate,
+                areaAcres, marketPricePerKg, expectedYieldKgPerAcre,
+                harvestDate);
+        this.exportDestination = exportDestination;
+        this.certificationLabel = certificationLabel;
+        this.exportPremiumPercent = exportPremiumPercent;
+    }
+
+    public double calculateRevenue() {
+        double base = super.calculateRevenue() / getAreaAcres();
+        return base + base * exportPremiumPercent / 100;
+    }
+
+    public double calculateRevenue(double actualYieldKg) {
+        double base = super.calculateRevenue(actualYieldKg);
+        return base + base * exportPremiumPercent / 100;
+    }
+
+    public void generateHarvestReport() {
+        double base = super.calculateRevenue() / getAreaAcres();
+        double premium = base * exportPremiumPercent / 100;
+        System.out.println("\n--- EXPORT HARVEST REPORT: "
+                + getCropName() + " ---");
+        System.out.println("Destination: " + exportDestination
+                + " | Revenue: " + base + " | Premium: " + premium
+                + " | Total: " + calculateRevenue() + "\n");
+    }
+
+    public void displayAssetInfo() {
+        System.out.println("=== Export Crop Details ===");
+        System.out.println("Asset ID   : " + getAssetId() + " | Crop: "
+                + getCropName());
+        System.out.println("Area: " + getAreaAcres()
+                + " acres | Price: " + getMarketPricePerKg()
+                + "/kg | Dest: " + exportDestination);
+        System.out.println("Certification: " + certificationLabel
+                + " | Export Premium: " + exportPremiumPercent
+                + "%\n");
+    }
+}
+
+class FarmPlot {
+    private String plotId;
+    private String soilType;
+    private String irrigationType;
+
+    public FarmPlot(String plotId, String soilType,
+            String irrigationType) {
+        this.plotId = plotId;
+        this.soilType = soilType;
+        this.irrigationType = irrigationType;
+    }
+
+    public String getPlotId() { return plotId; }
+
+    public void displayPlotInfo() {
+        System.out.println("=== Farm Plot Info ===");
+        System.out.println("Plot ID   : " + plotId);
+        System.out.println("Soil      : " + soilType);
+        System.out.println("Irrigation: " + irrigationType + "\n");
+    }
+}
+
+// --- Driver Class ---
+public class FarmManagementSystem {
+    public static void main(String[] args) {
+        FarmPlot fp = new FarmPlot(
+                "PL01", "Alluvial", "Drip Irrigation"
+        );
+        CashCrop cc = new CashCrop(
+                "FA01", "GreenAcre", "Rahim",
+                "Paddy", "2025-01-15",
+                10.0, 30.0, 800.0,
+                "2025-06-01"
+        );
+        ExportCrop ec = new ExportCrop(
+                "FA02", "GreenAcre", "Rahim",
+                "Hilsa Fish", "2025-02-01",
+                5.0, 1200.0, 200.0,
+                "2025-07-01", "Japan", "HACCP", 20.0
+        );
+        fp.displayPlotInfo();
+        cc.displayAssetInfo();
+        System.out.println("Expected Revenue: " + cc.calculateRevenue());
+        System.out.println("Actual (7500kg) : " + cc.calculateRevenue(7500));
+        cc.generateHarvestReport();
+        ec.displayAssetInfo();
+        System.out.println("Export Revenue  : " + ec.calculateRevenue());
+        ec.generateHarvestReport();
+        System.out.println("Total Crop Types: " + Crop.totalCropTypes);
+    }
+}
+\end{lstlisting}
+
+\clearpage
+\markboth{Problem 20: Power Utility Energy Billing System}{Problem 20: Power Utility Energy Billing System}
+\section*{Problem 20: Power Utility Energy Billing System}
+\begin{lstlisting}
+// Problem 20: Power Utility Energy Billing System
+
+// --- Core Implementation ---
+interface Billable {
+    void generateEnergyBill();
+}
+
+abstract class Consumer {
+    private String consumerId;
+    private String consumerName;
+    private String address;
+
+    public Consumer(String consumerId, String consumerName,
+            String address) {
+        this.consumerId = consumerId;
+        this.consumerName = consumerName;
+        this.address = address;
+    }
+
+    public Consumer(String consumerId, String consumerName) {
+        this(consumerId, consumerName, "Unknown");
+    }
+
+    public String getConsumerId() { return consumerId; }
+    public String getConsumerName() { return consumerName; }
+    public String getAddress() { return address; }
+    public abstract void displayConsumerInfo();
+}
+
+abstract class EnergyConsumer extends Consumer {
+    private String meterId;
+    private double unitsConsumedKWh;
+    private double tariffRatePerUnit;
+    public static int totalConsumers = 0;
+
+    public EnergyConsumer(String consumerId, String consumerName,
+            String address, String meterId, double unitsConsumedKWh,
+            double tariffRatePerUnit) {
+        super(consumerId, consumerName, address);
+        this.meterId = meterId;
+        this.unitsConsumedKWh = unitsConsumedKWh;
+        this.tariffRatePerUnit = tariffRatePerUnit;
+        totalConsumers++;
+    }
+
+    public String getMeterId() { return meterId; }
+    public double getUnitsConsumed() { return unitsConsumedKWh; }
+    public double getTariffRate() { return tariffRatePerUnit; }
+    public abstract double calculateBill();
+    public abstract double calculateBill(double extraUnits);
+    public abstract void displayConsumerInfo();
+}
+
+class IndustrialConsumer extends EnergyConsumer implements Billable {
+    private double loadFactorPercent;
+    private double peakDemandKW;
+    private double demandChargePerKW;
+
+    public IndustrialConsumer(String consumerId, String consumerName,
+            String address, String meterId, double unitsConsumedKWh,
+            double tariffRatePerUnit, double loadFactorPercent,
+            double peakDemandKW, double demandChargePerKW) {
+        super(consumerId, consumerName, address, meterId,
+                unitsConsumedKWh, tariffRatePerUnit);
+        this.loadFactorPercent = loadFactorPercent;
+        this.peakDemandKW = peakDemandKW;
+        this.demandChargePerKW = demandChargePerKW;
+    }
+
+    public double getPeakDemandKW() { return peakDemandKW; }
+
+    public double calculateBill() {
+        return getUnitsConsumed() * getTariffRate()
+                + peakDemandKW * demandChargePerKW;
+    }
+
+    public double calculateBill(double extraUnits) {
+        return calculateBill() + extraUnits * getTariffRate();
+    }
+
+    public void generateEnergyBill() {
+        System.out.println("\n===== INDUSTRIAL ENERGY BILL =====");
+        System.out.println("Consumer      : " + getConsumerName()
+                + " | Meter: " + getMeterId());
+        System.out.println("Energy Charge : " + getUnitsConsumed()
+                + " kWh x " + getTariffRate() + " = "
+                + getUnitsConsumed() * getTariffRate());
+        System.out.println("Demand Charge : " + peakDemandKW + " kW x "
+                + demandChargePerKW + " = "
+                + peakDemandKW * demandChargePerKW);
+        System.out.println("TOTAL BILL    : " + calculateBill()
+                + " BDT\n");
+    }
+
+    public void displayConsumerInfo() {
+        System.out.println("=== Industrial Consumer ===");
+        System.out.println("ID: " + getConsumerId() + " | Name: "
+                + getConsumerName() + " | Address: " + getAddress());
+        System.out.println("Meter ID: " + getMeterId() + " | Units: "
+                + getUnitsConsumed() + " kWh | Tariff: "
+                + getTariffRate() + "/unit");
+        System.out.println("Load Factor: " + loadFactorPercent
+                + "% | Peak Demand: " + peakDemandKW
+                + " kW | Demand Charge: " + demandChargePerKW
+                + "/kW\n");
+    }
+}
+
+class HeavyIndustrialConsumer extends IndustrialConsumer {
+    private double powerFactorPenalty;
+    private double backupGeneratorKVA;
+
+    public HeavyIndustrialConsumer(String consumerId,
+            String consumerName, String address, String meterId,
+            double unitsConsumedKWh, double tariffRatePerUnit,
+            double loadFactorPercent, double peakDemandKW,
+            double demandChargePerKW, double powerFactorPenalty,
+            double backupGeneratorKVA) {
+        super(consumerId, consumerName, address, meterId,
+                unitsConsumedKWh, tariffRatePerUnit, loadFactorPercent,
+                peakDemandKW, demandChargePerKW);
+        this.powerFactorPenalty = powerFactorPenalty;
+        this.backupGeneratorKVA = backupGeneratorKVA;
+    }
+
+    public double calculateBill() {
+        return super.calculateBill() + powerFactorPenalty
+                + backupGeneratorKVA * 39;
+    }
+
+    public double calculateBill(double extraUnits) {
+        return calculateBill() + extraUnits * getTariffRate();
+    }
+
+    public void generateEnergyBill() {
+        double energy = getUnitsConsumed() * getTariffRate();
+        System.out.println("\n===== HEAVY INDUSTRIAL ENERGY BILL "
+                + "=====");
+        System.out.println("Consumer          : " + getConsumerName());
+        System.out.println("Energy Charge     : " + energy);
+        System.out.println("Demand Charge     : "
+                + (super.calculateBill() - energy));
+        System.out.println("PF Penalty        : " + powerFactorPenalty);
+        System.out.println("Generator Load    : " + backupGeneratorKVA
+                + " kVA");
+        System.out.println("Generator Charge  : "
+                + backupGeneratorKVA * 39);
+        System.out.println("TOTAL BILL        : " + calculateBill()
+                + " BDT\n");
+    }
+
+    public void displayConsumerInfo() {
+        System.out.println("=== Heavy Industrial Consumer ===");
+        System.out.println("ID: " + getConsumerId() + " | Name: "
+                + getConsumerName() + " | Address: " + getAddress());
+        System.out.println("Units: " + getUnitsConsumed()
+                + " kWh | Tariff: " + getTariffRate()
+                + " | Peak Demand: " + getPeakDemandKW() + " kW");
+        System.out.println("Power Factor Penalty: " + powerFactorPenalty
+                + " | Generator: " + backupGeneratorKVA + " kVA\n");
+    }
+}
+
+class EnergyMeter {
+    private String meterSerialNo;
+    private String meterType;
+    private String installationDate;
+
+    public EnergyMeter(String meterSerialNo, String meterType,
+            String installationDate) {
+        this.meterSerialNo = meterSerialNo;
+        this.meterType = meterType;
+        this.installationDate = installationDate;
+    }
+
+    public String getMeterSerialNo() { return meterSerialNo; }
+
+    public void displayMeterInfo() {
+        System.out.println("=== Energy Meter Info ===");
+        System.out.println("Serial    : " + meterSerialNo + " | Type: "
+                + meterType + " | Installed: " + installationDate
+                + "\n");
+    }
+}
+
+// --- Driver Class ---
+public class PowerUtilitySystem {
+    public static void main(String[] args) {
+        EnergyMeter em = new EnergyMeter(
+                "MT-9981", "Smart Meter", "2022-08-10"
+        );
+        IndustrialConsumer ic = new IndustrialConsumer(
+                "C001", "Apex Textiles", "Gazipur",
+                em.getMeterSerialNo(),
+                12000.0, 8.5, 75.0, 500.0, 150.0
+        );
+        HeavyIndustrialConsumer hc = new HeavyIndustrialConsumer(
+                "C002", "Steel Works Ltd", "Chittagong",
+                "MT-7742",
+                45000.0, 9.0, 80.0, 1200.0, 200.0,
+                25000.0, 500.0
+        );
+        em.displayMeterInfo();
+        ic.displayConsumerInfo();
+        System.out.println("Industrial Bill     : " + ic.calculateBill());
+        System.out.println("With 1000 extra kWh: " + ic.calculateBill(1000));
+        ic.generateEnergyBill();
+        hc.displayConsumerInfo();
+        System.out.println("Heavy Bill          : " + hc.calculateBill());
+        hc.generateEnergyBill();
+        System.out.println("Total Consumers: " + EnergyConsumer.totalConsumers);
+    }
+}
+\end{lstlisting}
+
+\end{document}

@@ -1,0 +1,3 @@
+open x;open y;close y;close x;catch neg;finally;
+java.lang.IllegalStateException: even | cause=E: root
+-4 -1 -1

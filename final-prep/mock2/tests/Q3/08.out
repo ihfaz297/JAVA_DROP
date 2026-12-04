@@ -1,0 +1,3 @@
+open x;open y;work 1;close y;close x;finally;
+E: odd | cause=null
+7 -1 -1
