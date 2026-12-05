@@ -278,6 +278,86 @@ public static void main(String[] args) throws InterruptedException {
     System.out.println(w.getName() + " " + w.sum + " " + w.getState());
 }''')
 
+# ---- added after the 2023-24 demo final (enum E, generic m3, Predicate m1, throw c) ----
+d("EN1 enum basics (demo Q3: E.values()[k])", r'''
+enum Lv { LOW, MID, HIGH }
+public static void main(String[] a) {
+    Lv v = Lv.values()[2];
+    System.out.println(v + " " + v.ordinal() + " " + Lv.valueOf("MID").ordinal() + " " + Lv.values().length + " " + v.name().toLowerCase());
+}''')
+
+d("EN1 enum with a field + constructor", r'''
+enum Coin {
+    P(1), N(5), D(10);
+    private final int c;
+    Coin(int c) { this.c = c; }
+    int cents() { return c; }
+}
+public static void main(String[] a) {
+    int t = 0;
+    for (Coin k : Coin.values()) t += k.cents();
+    System.out.println(t + " " + Coin.D.compareTo(Coin.P) + " " + (Coin.N == Coin.valueOf("N")));
+}''')
+
+d("EN1 valueOf with a bad name", r'''
+enum Lv { LOW, MID, HIGH }
+public static void main(String[] a) {
+    System.out.println(Lv.valueOf("TOP"));
+}''')
+
+d("G1 bounded generic method (demo Q3: m3)", r'''
+static <T extends Number> double sum(T[] a) {
+    double s = 0;
+    for (T t : a) s += t.doubleValue();
+    return s;
+}
+public static void main(String[] args) {
+    Integer[] i = {1, 2, 3};
+    Double[] d = {1.5, 2.5};
+    System.out.println(sum(i) + " " + sum(d) + " " + (int) sum(i));
+}''')
+
+d("G1 int[] is not Integer[]: compiles?", r'''
+static <T extends Number> double sum(T[] a) { return 0; }
+public static void main(String[] args) {
+    System.out.println(sum(new int[]{1, 2}));
+}''')
+
+d("G2 generic class + a generic method inside", r'''
+static class Box<T> {
+    private T v;
+    Box(T v) { this.v = v; }
+    T get() { return v; }
+    <R> Box<R> map(java.util.function.Function<T, R> f) { return new Box<>(f.apply(v)); }
+}
+public static void main(String[] args) {
+    Box<String> b = new Box<>("java");
+    System.out.println(b.get().length() + " " + b.map(String::length).get() + " " + b.map(s -> s + "!").get());
+}''')
+
+d("F1 Predicate / Function / Supplier / BiFunction (demo Q3: m1().test)", r'''
+public static void main(String[] args) {
+    java.util.function.Predicate<Integer> even = v -> v % 2 == 0;
+    java.util.function.Predicate<Integer> pos = v -> v > 0;
+    System.out.println(even.test(4) + " " + even.negate().test(4) + " " + even.and(pos).test(-2) + " " + even.or(pos).test(-3));
+    java.util.function.Function<Integer, Integer> sq = x -> x * x;
+    java.util.function.Supplier<String> hi = () -> "hi";
+    java.util.function.BiFunction<Integer, Integer, Integer> add = (a, b) -> a + b;
+    System.out.println(sq.apply(5) + " " + hi.get() + " " + add.apply(2, 3) + " " + sq.andThen(x -> x + 1).apply(3));
+}''')
+
+d("V2 your object IS the exception (demo Q3: throw c)", r'''
+static class C extends Exception {
+    private int w;
+    C(int w) { this.w = w; }
+    public String toString() { return "Exception: C: " + w; }
+}
+public static void main(String[] args) {
+    C c = new C(7);
+    try { throw c; }
+    catch (C e) { System.out.println(e + " | " + e.getMessage() + " | " + (e == c)); }
+}''')
+
 def run(i, code):
     tmp = tempfile.mkdtemp()
     src = f"public class {i} {{\n{code}\n}}\n"
@@ -287,7 +367,7 @@ def run(i, code):
         errs, lines, k = [], c.stderr.replace("\r", "").splitlines(), 0
         while k < len(lines):
             if ": error:" in lines[k]:
-                errs.append(re.sub(r"^.*?\.java:\d+: ", "", lines[k])); k += 1
+                errs.append(re.sub(r"X\d\d[$.]", "", re.sub(r"^.*?\.java:\d+: ", "", lines[k]))); k += 1
                 while k < len(lines) and "^" not in lines[k]: k += 1   # skip echoed source
                 k += 1
                 while k < len(lines) and ".java:" not in lines[k] and not re.match(r"\d+ errors?", lines[k]):
@@ -297,13 +377,13 @@ def run(i, code):
     r = subprocess.run(["java", "-cp", tmp, i], capture_output=True, text=True, timeout=10)
     out = r.stdout.replace("\r", "")
     if r.stderr: out += "(then crashes, stderr:) " + r.stderr.replace("\r", "").splitlines()[0] + "\n"
-    return re.sub(r"X\d\d\$", "", out.rstrip("\n"))  # top-level classes print without the wrapper prefix
+    return re.sub(r"X\d\d[$.]", "", out.rstrip("\n"))  # top-level classes print without the wrapper prefix
 
 md = ["# Drills: predict the output (or the compile error)\n",
       "Rules: **don't run anything.** Write your answer on paper, then open the answer.",
       "Every answer was produced by actually compiling and running the code (`_make_drills.py`).",
       "Every snippet sits inside `public class Xnn { ... }`, which is why nested classes are `static class`. Treat them as normal top-level classes (in the answers, the wrapper prefix `Xnn$` has been removed from class names, so `MyEx` prints the way it would in your own file).",
-      "Score: **26+/30 means you're ready.** For each miss, reread the tag's section in `01_TUTORIAL.md`.\n", "---\n"]
+      "Score: **32+/38 means you're ready.** For each miss, reread the tag's section in `01_TUTORIAL.md`.\n", "---\n"]
 for i, tag, code in D:
     ans = run(i, code)
     md += [f"**{i}** [{tag}]", "```java", code, "```",

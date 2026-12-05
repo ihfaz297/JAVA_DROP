@@ -1,6 +1,7 @@
 # MOCK FINAL 2 · 70 minutes · new timer
 
 Provided (DO NOT MODIFY): `Q1.java Q2.java Q3.java P.java I.java E.java`
+**Write in exam style (the real final checks this with reflection): `public class`, `private` fields, `public` methods.**
 You write: `A.java`, `B.java`, `C.java`. No `System.out`. Test with `python ../case_tester.py Q1` (also Q2, Q3).
 
 ---

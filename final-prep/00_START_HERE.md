@@ -1,42 +1,53 @@
 # JAVA LAB FINAL: 6 Dec 2026 · 70 min · Q1=10, Q2=15, Q3=15
 
-## What the exam is (from the instructions plus 2021 papers plus this semester's code)
-He gives you `Q1.java Q2.java Q3.java` (each has `main`, reads stdin, and prints everything) and `P.java E.java I.java`.
-**You write `A.java B.java C.java`. There are no prints in your files.** Your classes only **return values, store state, or throw**.
-`case_tester` runs 10 hidden inputs. Output must match exactly. So **every test you pass is worth marks**. Partial credit is real.
+## ⚡ NEW (5 Dec): sir shared last year's REAL final → `demo2324/`. Do it FIRST. Read `01_TUTORIAL.md` Part E.
+What it showed (it replaces my earlier guesses where they differ):
+- Provided files were **`D.java` (parent class), `E.java` (an ENUM), `I.java` (interface)**, plus `Q1-3.java` drivers that use `IO.println`/`IO.readln`.
+- Every driver starts with a **reflection gate**: `public class`, `private` fields, `public` methods, "must be generic".
+  **A wrong modifier = 0/10 for that question, even if your logic is perfect.**
+- Each question is **small**: formulas found from 10 sample I/Os, 1–3 lines per method.
+  The concepts: static vs instance, `String.replace`/`toUpperCase`, `extends D` with a **private** parent field (use `super.m1()`),
+  `implements I`, an **inner class** (`b.new N()`), your class **extends Exception** with an overridden `toString`,
+  a method returning a **`Predicate`**, `E.values()[k]`, and a **generic method** `<T extends Number> double m3(T[] a)`.
+- **Default habit:** `public class X`, all fields `private`, all methods and constructors `public`, inner classes `public`, `@Override` on overrides.
 
-| Q | Provided helper | What he's almost certainly testing | Evidence |
-|---|---|---|---|
-| Q1 (10) | **P** = parent class | extend abstract P, `super(...)`, overriding vs **field hiding**, `this(...)` chaining, static counters, init order | 2021 Q1, L05/L06, Lab Test 2 |
-| Q2 (15) | **I** = interface | `public` impl, constants, `default`/`static` methods, nested interface, Comparable/equals/toString, inner/static nested/anonymous classes | 2021 Q2, L07, Assignment 02 |
-| Q3 (15) | **E** = exception | custom exception subclass, checked (`throws`) vs unchecked, `finally`, cause chaining, multi-catch, try-with-resources | 2021 Q3, L08 |
+## What the exam is
+He gives you `Q1.java Q2.java Q3.java` (each has `main`, reads input, prints everything) and some helper files (last year: `D`, `E`, `I`).
+**You write `A.java B.java C.java`. No printing in your files.** Your classes only **return values, store state, or throw**.
+`case_tester` runs 10 inputs. Output must match exactly. **Every test passed earns marks.**
 
-Threads (L08 second half) are a low-probability wildcard. If they show up, see section 4.
+| Topic family | Where it showed up | Covered in |
+|---|---|---|
+| classes, static vs instance, strings, formulas from samples | demo Q1 | tutorial Part E, S1 |
+| inheritance (private parent field), interface, inner class | demo Q2, 2021 Q1 | Part E, I1, N2; lab2-prep |
+| exceptions, custom toString, Predicate, enum, generics | demo Q3, 2021 Q3 | Part E/F, E1–E7 |
+| init order, field hiding, try-with-resources, nested/anonymous classes | 2021 final, his labs | mocks 1 & 2 (harder than the real thing) |
 
 ---
-## 1. Plan (you start at 6pm today)
-Files, in order: `01_TUTORIAL.md` (learn) → `02_DRILLS.md` (30 predict-the-output drills, real javac answers) → `mock1/` and `mock2/` (full timed exams).
+## 1. Plan
+Files: `demo2324/` (the real 2023-24 final) · `01_TUTORIAL.md` (learn) · `02_DRILLS.md` (38 drills, real javac answers) · `mock1/`, `mock2/` (harder, timed).
 
-**Tonight, 4 Dec (from 6pm)**
-| Time | What |
+**Today, 5 Dec**
+| When | What |
 |---|---|
-| 6:00–6:15 | Skim this file (sections 2 and 5). |
-| 6:15–7:45 | `01_TUTORIAL.md`: Part A (method), Part B (the real 2021 final, solved), Part C (new concepts). Type out the E3 templates once. |
-| 7:45–8:30 | `02_DRILLS.md`, on paper. For each miss, reread its tag in the tutorial. |
-| break | eat |
-| 9:00–10:10 | **Mock 1**, hard timer, real-exam workflow (section 5). |
-| 10:10–10:40 | Compare with `mock1/_sol/`. For each failed test, note the trap number from section 2. Sleep. |
-
-**Tomorrow, 5 Dec**
-1. Warm-up (40 min): `lab2-prep/04_DRILLS.md` D01–D18. This is the Q1 material, and you've done it before, so it's a fast refresh.
-2. **Mock 2**, timed. Review against `_sol/`.
-3. Afternoon: **redo both mocks from blank files** (delete your A/B/C). Target under 40 min each. This is where the 30/40 comes from.
-4. Evening: redo only the drills you got wrong. Then sleep. Being tired on exam day costs more marks than an extra hour of study gains.
+| first | **`demo2324/`, timed (70 min)**, using the exam protocol (section 5). Then `01_TUTORIAL.md` Part E to compare. |
+| next | `01_TUTORIAL.md` Part F + drills **X31–X38** (enum, generics, Predicate). |
+| next | If you haven't yet: tutorial Parts A–C + drills X01–X30. |
+| afternoon | **Mock 1**, timed. Write it in exam style: public class, private fields, public methods. Review `_sol/`. |
+| evening | **Redo the demo from blank files in under 25 min.** Then Mock 2 if you still have energy. |
+| night | Sleep. Being tired on exam day costs more marks than an extra hour of study gains. |
 
 **6 Dec (exam morning):** reread only section 2 and section 5. Arrive 15 minutes early with your **admit card**.
 
 ---
-## 2. The 18 traps (where marks are lost)
+## 2. The traps (where marks are lost)
+**Trap 0, the reflection gate (from the real 2023-24 final): it zeroes a whole question at once**
+- Copy every modifier exactly as his checks ask: `public class A`, `private int i;`, `public` methods (constructors too).
+- `getDeclaredMethod("m1")` → `m1` must be **written in your class**. Inheriting it isn't enough (you get `NoSuchMethodException`).
+- "must be generic" → `public <T extends Number> double m3(T[] a)`, not `m3(Number[] a)`.
+- A parent's `private` field isn't visible in your class (`x has private access in D`). Go through the parent's public method (`super.m1()`).
+- `.test(...)` → return a `Predicate`. `E.values()[k]` → enum by index. `throw c` → your class `extends Exception`.
+
 **Classes / inheritance (Q1)**
 1. `super(...)` / `this(...)` must be the **first line**. `A(n,k){ this(n+k); }` is counted as **one** object, not two.
 2. **Fields are chosen by the declared type, methods by the actual object.** `P p = new A(); p.id` uses P's id, but `p.tag()` calls A's tag.
@@ -85,7 +96,7 @@ Only then work out formulas from the sample output (set up equations if he hides
 3. Put `// Name: ...  Reg: ...` at the top of every file. File names are case-sensitive.
 4. Do the **easiest question first** (usually Q1). Pass partial tests everywhere before perfecting one question.
 5. `./case_tester.exe Q1.java` (Windows) or `chmod +x case_tester; ./case_tester Q1.java`.
-6. Before time's up: delete `case_tester*` and `*.class`. **Run a search for `System.out` and remove any debug prints.** Turn the monitor off and don't shut down.
+6. Before time's up: delete `case_tester*` and `*.class`. **Search for `System.out` and `IO.print` and remove any debug prints.** Turn the monitor off and don't shut down.
 7. Keep your font small and your phone in your bag (even unused, it means expulsion).
 
 ## 6. Practising here

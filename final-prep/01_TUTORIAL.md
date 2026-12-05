@@ -274,3 +274,129 @@ Thread states: `NEW` → `start()` → `RUNNABLE` → … → `TERMINATED`. `run
 Each `_sol/*.java` has a comment on **every line that's a trap**. After a mock:
 1. For each failed test, find the line in `_sol` that fixes it, then find its tag in this file.
 2. Close `_sol`. Delete your file. Rewrite it **from memory**. Only that counts as learning it.
+
+---
+
+# Part E: THE 2023-24 REAL FINAL (sir's classroom demo), decoded
+Folder: `demo2324/`. This is **last year's actual lab final**. Treat it as the closest thing to tomorrow's paper.
+Sir's warning: "no guarantee of any resemblance". That's fair. But it's the same course, the same tester and the same rules, so the **shape** is the safest bet available.
+
+## E0. What it changes vs. my earlier guesses
+| I guessed | The demo shows |
+|---|---|
+| `P/E/I.java` = Parent / Exception / Interface | **`D.java`** = parent class, **`E.java` = an `enum`**, `I.java` = interface |
+| complex hierarchies, init order, logs | **short formula puzzles**: each answer is 1–3 lines, found from the 10 sample I/Os |
+| any visibility works | **a reflection gate runs BEFORE any output**: wrong modifier = 0/10 for that question |
+| `System.out` drivers | `IO.println` / `IO.readln` (Java 25). `demo2324/IO.java` lets these drivers run on your JDK 24 |
+
+**So: the mocks are harder than the real thing. That's good margin. The new risk is modifiers.**
+
+## E1. The reflection gate: how to read it in 30 seconds
+Every Q?.java starts with checks like these:
+```java
+Modifier.isPublic(A.class.getModifiers())                          -> public class A
+Modifier.isPrivate(A.class.getDeclaredField("i").getModifiers())   -> private int i;   (exact name!)
+A.class.getDeclaredMethod("m1", int.class)  isPublic               -> public ... m1(int ...)
+C.class.getDeclaredMethod("m3", Number[].class) ...getTypeParameters().length == 0 -> must be GENERIC:
+                                                                     public <T extends Number> ... m3(T[] a)
+```
+- **`getDeclared...` means "written in THIS class".** An inherited method doesn't count. In the demo, B must have its **own** `m1()`, otherwise it crashes with `NoSuchMethodException: B.m1()`.
+- `Number[].class` is the parameter type **after erasure**. `<T extends Number> m3(T[])` erases to `m3(Number[])`. The generic check is why you can't just write `m3(Number[] a)` (you'd get `Error: Method m3 must be generic!`).
+- **Default habit from now on:** `public class X`, **every field `private`**, **every method and constructor `public`**, inner classes `public`.
+  That satisfies any gate he writes. It costs nothing, even when he doesn't check.
+
+## E2. Q1 (10): static vs instance + a string transform
+Driver: `A a = new A(n[0]); a.m1(n[1])` and `A.m2(s)` (**called on the class → static**).
+Samples: `5 10 → 15`, `85 95 → 180`, so `m1 = i + k`. `bccaaeebac → bccbbeebbc`: every `a` becomes `b`.
+```java
+public class A {
+    private int i;
+    public A(int i) { this.i = i; }
+    public int m1(int k) { return i + k; }
+    public static String m2(String s) { return s.replace('a', 'b'); }
+}
+```
+**Method:** for strings, line up input and output character by character and look at what changed. Usually it's `replace`, `toUpperCase`, `reverse`, `repeat`, or a `substring`.
+
+## E3. Q2 (20): inheritance with a PRIVATE parent field + interface + inner class
+Provided: `public class D { private int x; D(int x){...} public int m1(){ return x; } }` and `interface I { String m2(String s); }`.
+Driver: `new B(n0, n1)`, `b.m1()`, `b.m2(s)`, `b.new N(n2).m3()`.
+Samples: `5 10 15 → 15, UPPER, 30`; `10 15 45 → 25, ..., 70`. So m1 = x + y and m3 = z + m1().
+```java
+public class B extends D implements I {
+    private int y;
+    public B(int x, int y) { super(x); this.y = y; }
+    @Override public int m1() { return super.m1() + y; }   // x is PRIVATE in D: reach it via super.m1()
+    @Override public String m2(String s) { return s.toUpperCase(); }
+    public class N {                                         // inner (not static): b.new N(...)
+        private int z;
+        public N(int z) { this.z = z; }
+        public int m3() { return z + m1(); }                 // inner class calls the OUTER object's m1()
+    }
+}
+```
+- Writing `x` directly in B → **compile error** (private isn't visible in subclasses). Use `super.m1()`.
+- Which classes to extend or implement isn't stated. **Deduce it:** a provided D with `m1()` plus samples that use `n[0]` inside m1 means `extends D`. A provided I with `m2(String)` means `implements I`.
+- Use `@Override` on every override. If you mistype a name, the compiler tells you, instead of the method silently never running.
+
+## E4. Q3 (20): exception + Predicate + enum + generics, one line each
+Driver: `throw c; catch (C ex) { IO.println(ex); }`, then `c.m1().test(n1) ? "Even" : "Odd"`, `E e = C.m2(n2 % 10)`, `c.m3(Integer[])` and `c.m3(Double[])` print sums like `9.0`.
+```java
+import java.util.function.Predicate;
+public class C extends Exception {                       // `throw c` -> C must be a Throwable
+    private int w;
+    public C(int w) { this.w = w; }
+    @Override public String toString() { return "Exception: C: " + w; }   // default would print "C: ..."
+    public Predicate<Integer> m1() { return v -> v % 2 == 0; }            // .test(int) -> boolean
+    public static E m2(int k) { return E.values()[k]; }                    // 4 -> EE  (index from 0)
+    public <T extends Number> double m3(T[] a) {
+        double s = 0; for (T t : a) s += t.doubleValue(); return s;      // 2+3+4 -> 9.0
+    }
+}
+```
+- `IO.println(ex)` prints **toString()**. The default is `C: <message>`, so to get `Exception: C: 2` you override toString (drill X38).
+- `.test(...)` means a **Predicate** (or IntPredicate). `.apply` means Function, `.get()` means Supplier, `.accept` means Consumer.
+- `E.values()[k]`: the samples show `4 → EE` and `10 % 10 = 0 → AA`, which confirms indexing from 0.
+
+---
+
+## Part F: the new concepts the demo needs
+
+### EN1. Enums (drills X31–X33)
+```java
+public enum E { AA, BB, CC }        // provided like this; each constant is an object
+E.values()          // E[] {AA, BB, CC}, in declaration order
+E.values()[k]       // k-th constant (0-based)      E.values().length -> 3
+e.ordinal()         // index of e                   e.name() / println(e) -> "AA"
+E.valueOf("BB")     // String -> constant. A bad name crashes with IllegalArgumentException
+e1 == e2            // fine for enums (one object per constant)
+switch (e) { case AA -> ...; default -> ...; }
+```
+Enums can have fields and constructors: `P(1), N(5); private final int c; Coin(int c){...}` (X32).
+
+### G1. Generic methods with bounds (X34, X35)
+```java
+public <T extends Number> double m3(T[] a)   // accepts Integer[], Double[], Long[]...
+    t.doubleValue() / t.intValue()            // the methods you get from Number
+public static <T> T first(T[] a) { return a[0]; }
+public <T extends Comparable<T>> T max(T a, T b) { return a.compareTo(b) >= 0 ? a : b; }
+```
+- `<T ...>` goes **before** the return type.
+- `int[]` is **not** `Integer[]`. Generics only work with object types (X35).
+- A sum of doubles prints `9.0`, not `9`. If the output shows `.0`, return `double`.
+
+### G2. Generic classes (X36)
+`class Box<T> { private T v; ... }` → `new Box<>("x")`. A static method can't use the class's `T`; give it its own `<T>`.
+
+### F1. java.util.function: the 4 that matter (X37)
+| Type | Method | Lambda | Use |
+|---|---|---|---|
+| `Predicate<T>` | `test(T) → boolean` | `v -> v % 2 == 0` | yes/no checks; `.negate() .and() .or()` |
+| `Function<T,R>` | `apply(T) → R` | `x -> x * x` | transform; `.andThen()` |
+| `Supplier<T>` | `get() → T` | `() -> "hi"` | produce a value |
+| `Consumer<T>` | `accept(T)` | `x -> list.add(x)` | do something (**not print**, in your files!) |
+Plus `BiFunction<A,B,R>` `apply(a,b)`, `IntPredicate` `test(int)`, `UnaryOperator<T>`. Import them: `import java.util.function.*;`
+
+### V2. Your object IS the exception (X38)
+`throw c;` works only if C extends Exception, RuntimeException or Throwable. `e == c` is true (it's the same object).
+If his driver has `throw c` inside a `try` with **no `throws` on your methods**, either Exception or RuntimeException works (the demo passes 10/10 with both).

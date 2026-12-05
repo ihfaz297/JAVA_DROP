@@ -11,7 +11,7 @@ if not os.path.isfile(os.path.join(here, q + ".java")) or not os.path.isdir(os.p
 if not shutil.which("javac"):
     sys.exit("javac not found on PATH. Open a new terminal, or reinstall the JDK.")
 
-PROVIDED = {"Q1.java", "Q2.java", "Q3.java", "P.java", "E.java", "I.java"}
+PROVIDED = {"Q1.java", "Q2.java", "Q3.java", "P.java", "D.java", "E.java", "I.java", "IO.java"}
 for f in sorted(glob.glob(os.path.join(here, "*.java"))):   # exam rule: no prints in YOUR files
     name = os.path.basename(f)
     if name in PROVIDED: continue

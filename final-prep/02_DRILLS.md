@@ -3,7 +3,7 @@
 Rules: **don't run anything.** Write your answer on paper, then open the answer.
 Every answer was produced by actually compiling and running the code (`_make_drills.py`).
 Every snippet sits inside `public class Xnn { ... }`, which is why nested classes are `static class`. Treat them as normal top-level classes (in the answers, the wrapper prefix `Xnn$` has been removed from class names, so `MyEx` prints the way it would in your own file).
-Score: **26+/30 means you're ready.** For each miss, reread the tag's section in `01_TUTORIAL.md`.
+Score: **32+/38 means you're ready.** For each miss, reread the tag's section in `01_TUTORIAL.md`.
 
 ---
 
@@ -558,5 +558,157 @@ public static void main(String[] args) throws InterruptedException {
 ```
 NEW
 w1 5050 TERMINATED
+```
+</details>
+
+**X31** [EN1 enum basics (demo Q3: E.values()[k])]
+```java
+enum Lv { LOW, MID, HIGH }
+public static void main(String[] a) {
+    Lv v = Lv.values()[2];
+    System.out.println(v + " " + v.ordinal() + " " + Lv.valueOf("MID").ordinal() + " " + Lv.values().length + " " + v.name().toLowerCase());
+}
+```
+<details><summary>answer</summary>
+
+```
+HIGH 2 1 3 high
+```
+</details>
+
+**X32** [EN1 enum with a field + constructor]
+```java
+enum Coin {
+    P(1), N(5), D(10);
+    private final int c;
+    Coin(int c) { this.c = c; }
+    int cents() { return c; }
+}
+public static void main(String[] a) {
+    int t = 0;
+    for (Coin k : Coin.values()) t += k.cents();
+    System.out.println(t + " " + Coin.D.compareTo(Coin.P) + " " + (Coin.N == Coin.valueOf("N")));
+}
+```
+<details><summary>answer</summary>
+
+```
+16 2 true
+```
+</details>
+
+**X33** [EN1 valueOf with a bad name]
+```java
+enum Lv { LOW, MID, HIGH }
+public static void main(String[] a) {
+    System.out.println(Lv.valueOf("TOP"));
+}
+```
+<details><summary>answer</summary>
+
+```
+(then crashes, stderr:) Exception in thread "main" java.lang.IllegalArgumentException: No enum constant Lv.TOP
+```
+</details>
+
+**X34** [G1 bounded generic method (demo Q3: m3)]
+```java
+static <T extends Number> double sum(T[] a) {
+    double s = 0;
+    for (T t : a) s += t.doubleValue();
+    return s;
+}
+public static void main(String[] args) {
+    Integer[] i = {1, 2, 3};
+    Double[] d = {1.5, 2.5};
+    System.out.println(sum(i) + " " + sum(d) + " " + (int) sum(i));
+}
+```
+<details><summary>answer</summary>
+
+```
+6.0 4.0 6
+```
+</details>
+
+**X35** [G1 int[] is not Integer[]: compiles?]
+```java
+static <T extends Number> double sum(T[] a) { return 0; }
+public static void main(String[] args) {
+    System.out.println(sum(new int[]{1, 2}));
+}
+```
+<details><summary>answer</summary>
+
+```
+COMPILE ERROR
+error: method sum in class X35 cannot be applied to given types;
+  required: T[]
+  found:    int[]
+  reason: inference variable T has incompatible bounds
+  equality constraints: int
+  upper bounds: Number
+  where T is a type-variable:
+  T extends Number declared in method <T>sum(T[])
+```
+</details>
+
+**X36** [G2 generic class + a generic method inside]
+```java
+static class Box<T> {
+    private T v;
+    Box(T v) { this.v = v; }
+    T get() { return v; }
+    <R> Box<R> map(java.util.function.Function<T, R> f) { return new Box<>(f.apply(v)); }
+}
+public static void main(String[] args) {
+    Box<String> b = new Box<>("java");
+    System.out.println(b.get().length() + " " + b.map(String::length).get() + " " + b.map(s -> s + "!").get());
+}
+```
+<details><summary>answer</summary>
+
+```
+4 4 java!
+```
+</details>
+
+**X37** [F1 Predicate / Function / Supplier / BiFunction (demo Q3: m1().test)]
+```java
+public static void main(String[] args) {
+    java.util.function.Predicate<Integer> even = v -> v % 2 == 0;
+    java.util.function.Predicate<Integer> pos = v -> v > 0;
+    System.out.println(even.test(4) + " " + even.negate().test(4) + " " + even.and(pos).test(-2) + " " + even.or(pos).test(-3));
+    java.util.function.Function<Integer, Integer> sq = x -> x * x;
+    java.util.function.Supplier<String> hi = () -> "hi";
+    java.util.function.BiFunction<Integer, Integer, Integer> add = (a, b) -> a + b;
+    System.out.println(sq.apply(5) + " " + hi.get() + " " + add.apply(2, 3) + " " + sq.andThen(x -> x + 1).apply(3));
+}
+```
+<details><summary>answer</summary>
+
+```
+true false false false
+25 hi 5 10
+```
+</details>
+
+**X38** [V2 your object IS the exception (demo Q3: throw c)]
+```java
+static class C extends Exception {
+    private int w;
+    C(int w) { this.w = w; }
+    public String toString() { return "Exception: C: " + w; }
+}
+public static void main(String[] args) {
+    C c = new C(7);
+    try { throw c; }
+    catch (C e) { System.out.println(e + " | " + e.getMessage() + " | " + (e == c)); }
+}
+```
+<details><summary>answer</summary>
+
+```
+Exception: C: 7 | null | true
 ```
 </details>

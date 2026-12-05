@@ -1,0 +1,3 @@
+public enum E {
+    AA, BB, CC, DD, EE, FF, GG, HH, II, JJ;
+}
