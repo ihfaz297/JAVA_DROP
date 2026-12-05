@@ -40,22 +40,22 @@
 // -------------------------------------------------------------------------------------
 // Your name, Reg no
 
-public class B extends ___ implements ___ {      // LESSON 1
+public class B extends D implements I {      // LESSON 1
     private int y;                                // gate: "Field y must be private"
 
     public B(int x, int y) {
-        ___(x);                                   // LESSON 2: give x to D's constructor
+        super(x);                                   // LESSON 2: give x to D's constructor
         this.y = y;
     }
 
     @Override
     public int m1() {
-        return ___ + y;                           // LESSON 3: get x from the parent
+        return super.m1() + y;                           // LESSON 3: get x from the parent
     }
 
     @Override
     public String m2(String s) {                  // this is I's method, so it MUST be public
-        return s.___();                           // "bbca" -> "BBCA"
+        return s.toUpperCase();                           // "bbca" -> "BBCA"
     }
 
     public class N {                              // LESSON 5 (gate: "Class N must be public")
@@ -66,7 +66,7 @@ public class B extends ___ implements ___ {      // LESSON 1
         }
 
         public int m3() {
-            return z + ___;                       // LESSON 5: call the OUTER object's m1
+            return z + m1();                       // LESSON 5: call the OUTER object's m1
         }
     }
 }

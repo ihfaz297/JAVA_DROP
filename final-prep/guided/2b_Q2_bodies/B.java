@@ -18,28 +18,29 @@ public class B extends D implements I {
     private int y;
 
     public B(int x, int y) {
-        ___
+        super(x);
+        this.y = y;
     }
 
     @Override
     public int m1() {
-        ___
+        return y + super.m1();
     }
 
     @Override
     public String m2(String s) {
-        ___
+        return s.toUpperCase();
     }
 
     public class N {
         private int z;
 
         public N(int z) {
-            ___
+            this.z = z;
         }
 
         public int m3() {
-            ___
+            return z + m1();
         }
     }
 }

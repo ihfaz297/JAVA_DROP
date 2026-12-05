@@ -26,20 +26,20 @@
 //   (Strings never change in place: s.replace(...) alone does nothing, you must RETURN it.)
 //   Single quotes 'a' = one char.  Double quotes "a" = a String. replace accepts both pairs.
 // -------------------------------------------------------------------------------------
-// Your name, Reg no
+// IHFAZ AHMED ADIB, 2022331008
 
 public class A {
     private int i;
 
     public A(int i) {
-        ___ = i;                // store the parameter in the FIELD (hint: two words joined by a dot)
+        this.i = i;                // store the parameter in the FIELD (hint: two words joined by a dot)
     }
 
     public int m1(int k) {
-        return ___;             // the formula from LESSON 2
+        return i + k;             // the formula from LESSON 2
     }
 
-    public ___ String m2(String s) {     // LESSON 1: called as A.m2(s)
-        return s.replace(___, ___);      // LESSON 3: which char becomes which?
+    public static String m2(String s) {     // LESSON 1: called as A.m2(s)
+        return s.replace('a', 'b');      // LESSON 3: which char becomes which?
     }
 }

@@ -40,7 +40,7 @@
 
 import java.util.function.Predicate;                 // Predicate lives here, so the import is needed
 
-public class C extends ___ {                         // LESSON 1
+public class C extends Throwable {                         // LESSON 1
     private int w;                                   // gate: "Field w must be private"
 
     public C(int w) {
@@ -48,22 +48,22 @@ public class C extends ___ {                         // LESSON 1
     }
 
     @Override
-    public String ___() {                            // LESSON 2: which method does println call?
-        return "Exception: C: " + ___;               // LESSON 2: the number to show
+    public String toString() {                            // LESSON 2: which method does println call?
+        return "Exception: C: " + w;               // LESSON 2: the number to show
     }
 
     public Predicate<Integer> m1() {
-        return v -> ___;                             // LESSON 3: true when v is even
+        return v -> v % 2 == 0;                             // LESSON 3: true when v is even
     }
 
     public static E m2(int k) {
-        return E.___()[k];                           // LESSON 4
+        return E.values()[k];                           // LESSON 4
     }
 
-    public <T extends ___> double m3(T[] a) {        // LESSON 5
+    public <T extends Number> double m3(T[] a) {        // LESSON 5
         double s = 0;
         for (T t : a) {                              // for-each: t = each element of a
-            s += t.___();                            // LESSON 5: Number -> double
+            s += t.doubleValue();                            // LESSON 5: Number -> double
         }
         return s;
     }

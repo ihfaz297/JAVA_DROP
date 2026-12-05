@@ -14,6 +14,32 @@
 //   [ ] b.new N(n[2]): inner or static nested?
 //   Samples: "5 10 15" -> 15 / (upper case) / 30      "10 15 45" -> 25 / ... / 70
 // -------------------------------------------------------------------------------------
-// Your name, Reg no
+// IHFAZ AHMED ADIB, 2022331008
 
 // write class B here
+public class B extends D implements I{
+    private int y;
+
+    @Override
+    public int m1(){
+        return y + super.m1();
+    }
+
+    public B(int x, int y){
+        super(x);
+        this.y = y;
+    }
+
+    @Override 
+    public String m2(String s){return s.toUpperCase();}
+
+    public class N{
+        private int z;
+        public N(int z){
+            this.z = z;
+        }
+        public int m3(){
+            return z + m1();
+        }
+    }
+}

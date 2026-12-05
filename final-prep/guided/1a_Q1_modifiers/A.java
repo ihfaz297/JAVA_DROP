@@ -21,21 +21,21 @@
 //
 // HABIT FOR TOMORROW: public class, private fields, public methods. Every single time.
 // -------------------------------------------------------------------------------------
-// Your name, Reg no            <- in the exam, this comment line is REQUIRED at the top
+// IHFAZ AHMED ADIB, 2022331008            <- in the exam, this comment line is REQUIRED at the top
 
-___ class A {                   // the gate: "Class A must be public"
+public class A {                   // the gate: "Class A must be public"
 
-    ___ int i;                  // the gate: "Field i must be private"
+    private int i;                  // the gate: "Field i must be private"
 
     public A(int i) {           // constructor: same name as the class, no return type
         this.i = i;             // this.i = the FIELD, i = the parameter
     }
 
-    ___ int m1(int k) {         // the gate: "Method m1 must be public"
+    public int m1(int k) {         // the gate: "Method m1 must be public"
         return i + k;
     }
 
-    ___ static String m2(String s) {   // the gate: "Method m2 must be public"
+    public static String m2(String s) {   // the gate: "Method m2 must be public"
         return s.replace('a', 'b');
     }
 }

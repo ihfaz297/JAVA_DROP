@@ -20,23 +20,27 @@ public class C extends Exception {
     private int w;
 
     public C(int w) {
-        ___
+        this.w = w;
     }
 
     @Override
     public String toString() {
-        ___
+        return "Exception: C: " + w;
     }
 
     public Predicate<Integer> m1() {
-        ___
+        return v -> v % 2 == 0;
     }
 
     public static E m2(int k) {
-        ___
+        return E.values()[k];
     }
 
     public <T extends Number> double m3(T[] a) {
-        ___
+        double sum = 0;
+        for(T x: a){
+            sum += x.doubleValue();
+        }
+        return sum;
     }
 }

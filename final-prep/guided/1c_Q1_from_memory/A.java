@@ -21,3 +21,13 @@
 // Your name, Reg no
 
 // write class A here
+public class A{
+    private int i;
+
+    public A(int i){
+        this.i = i;
+    }
+
+    public int m1(int a){return i + a + 1;}
+    public static String m2(String s){ return s.replace('a','b'); }
+}

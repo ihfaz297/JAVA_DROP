@@ -1,3 +1,4 @@
+import java.util.function.Predicate;
 // =====================================================================================
 // STEP 3c · Q3 · FROM MEMORY                                       (target: 15 minutes)
 // Write the WHOLE class C. Run:  python ../../case_tester.py Q3
@@ -14,6 +15,26 @@
 //   [ ] m3 is called with Integer[] AND Double[], the gate wants it GENERIC, the output looks like 9.0
 //   Samples: "2 3 4 5 6 7" -> Exception: C: 2 / Odd / EE / 9.0 / 18.0
 // -------------------------------------------------------------------------------------
-// Your name, Reg no
+// IHFAZ AHMED ADIB, 2022331008
 
 // write class C here
+public class C extends Throwable{
+    private int w;
+    public C(int w){
+        this.w = w;
+    }
+    public String toString(){
+        return "Exception: C: " + w;
+    }
+    public Predicate<Integer> m1(){
+        return v -> v % 2 == 0;
+    }
+    public static E m2(int x){return E.values()[x];}
+    public <T extends Number> double m3(T[] a){
+        double sum = 0;
+        for(T x: a){
+            sum += x.doubleValue();
+        }
+        return sum;
+    }
+}
