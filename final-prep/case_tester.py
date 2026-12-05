@@ -12,6 +12,27 @@ if not shutil.which("javac"):
     sys.exit("javac not found on PATH. Open a new terminal, or reinstall the JDK.")
 
 PROVIDED = {"Q1.java", "Q2.java", "Q3.java", "P.java", "D.java", "E.java", "I.java", "IO.java"}
+
+# guided exercises: unfilled ___ blanks -> say exactly where, instead of a confusing compile error
+blanks = []
+for f in sorted(glob.glob(os.path.join(here, "*.java"))):
+    if os.path.basename(f) in PROVIDED: continue
+    for n, line in enumerate(open(f, encoding="utf-8", errors="ignore"), 1):
+        code_part = line.split("//")[0]
+        if "___" in code_part:
+            blanks.append(f"   {os.path.basename(f)} line {n}:  {line.strip()}")
+for f in sorted(glob.glob(os.path.join(here, "*.java"))):          # from-memory step, nothing written yet
+    if os.path.basename(f) in PROVIDED: continue
+    body = re.sub(r"//[^\n]*", "", re.sub(r"/\*.*?\*/", "", open(f, encoding="utf-8", errors="ignore").read(), flags=re.S))
+    if not re.search(r"\b(class|enum|interface)\b", body):
+        print(f"{os.path.basename(f)} has no class in it yet. Write it below the comments, save, run again.")
+        print("Start with the SKELETON: the class line, fields, and methods that just return 0 / \"\" / null.")
+        sys.exit(1)
+if blanks:
+    print("Fill in every ___ first (" + str(len(blanks)) + " line(s) left):")
+    print("\n".join(blanks))
+    print("\nReplace each ___ with code, save (Ctrl+S), then run this again.")
+    sys.exit(1)
 for f in sorted(glob.glob(os.path.join(here, "*.java"))):   # exam rule: no prints in YOUR files
     name = os.path.basename(f)
     if name in PROVIDED: continue
